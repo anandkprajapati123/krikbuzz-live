@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.data/
+*.log
+coverage/
+dist/
+.vscode/
+.DS_Store
+*.pem
+*.key

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Krikbuzz Live • Demo match</title>
+  <link rel="stylesheet" href="/preview.css">
+  <script defer src="/preview.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><i aria-hidden="true"></i>Krikbuzz <em>Live</em></div>
+  <div id="status" role="status">Connecting…</div>
+</header>
+<main>
+  <section class="hero">
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+      <circle cx="150" cy="150" r="147"/><circle cx="150" cy="150" r="137"/>
+      <ellipse cx="150" cy="150" rx="78" ry="102" stroke-dasharray="4 4"/>
+      <path d="M130 98h40v104h-40z M121 112h58 M121 188h58 M144 98v4m6-4v4m6-4v4 M144 202v-4m6 4v-4m6 4v-4"/>
+      <path d="M150 182Q120 100 58 68" stroke="#d2fe69" stroke-width="2"/>
+      <g fill="#dafb80"><circle cx="58" cy="68" r="5"/><circle cx="150" cy="182" r="4"/></g>
+      <g fill="#88b6ab"><circle cx="202" cy="62" r="3"/><circle cx="224" cy="156" r="3"/><circle cx="99" cy="231" r="3"/><circle cx="85" cy="140" r="3"/><circle cx="147" cy="226" r="3"/></g>
+    </svg>
+    <small id="round">DEMO MATCH</small>
+    <h1 id="team">Loading match…</h1>
+    <div class="total"><strong id="score">–</strong> <span id="overs"></span></div>
+    <div id="context">Waiting for the first scorecard</div>
+  </section>
+  <section class="panel">
+    <h2>Recent deliveries <small id="sequence"></small></h2>
+    <div id="balls">Waiting for a ball…</div>
+    <table>
+      <thead><tr><th>Batter</th><th>Runs</th><th>Balls</th></tr></thead>
+      <tbody id="players"></tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Fan account</h2>
+    <form id="auth">
+      <label>Name for signup<input name="name" autocomplete="name" maxlength="60" placeholder="Your name"></label>
+      <label>Email<input name="email" autocomplete="email" type="email" required placeholder="you@example.com"></label>
+      <label>Password<input name="password" autocomplete="current-password" type="password" required minlength="8" placeholder="8+ characters"></label>
+      <div class="buttons"><button value="signup">Sign up</button><button class="alt" value="login">Log in</button></div>
+    </form>
+    <div id="message" role="status"></div>
+    <button id="simulate" hidden>Simulate one ball</button>
+    <button id="logout" class="alt" hidden>Log out</button>
+  </section>
+  <footer>Day 1 preview · Simulated match · REST polling</footer>
+</main>
+</body>
+</html>
