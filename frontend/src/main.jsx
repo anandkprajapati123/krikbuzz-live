@@ -1,0 +1,249 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { UserRound, X, ArrowRight, RefreshCw, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import '@fontsource/barlow-condensed/latin-700.css';
+import './style.css';
+import { Logo } from './Brand.jsx';
+import { useMatch, api } from './useMatch.js';
+import { Hero, Current, Graph, Info, Feed, Scorecard } from './Match.jsx';
+
+const tabs = ['Overview', 'Scorecard', 'Ball by ball'];
+
+function Account() {
+  const dialog = useRef(null);
+  const [session, setSession] = useState(null);
+  const [signup, setSignup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  function close() {
+    dialog.current.close();
+    dialog.current.querySelector('form')?.reset();
+    setNote('');
+    setSignup(false);
+  }
+  async function submit(event) {
+    event.preventDefault();
+    const body = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    setNote('');
+    try {
+      const data = await api('auth/' + (signup ? 'signup' : 'login'), { body });
+      setSession(data);
+      close();
+    } catch (error) {
+      setNote(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function simulate() {
+    setBusy(true);
+    try {
+      const ball = await api('matches/demo/simulate', { body: {}, token: session.token });
+      setNote('Added delivery #' + ball.seq);
+    } catch (error) {
+      setNote(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button className="account" onClick={() => dialog.current.showModal()}>
+        <UserRound size={16} />
+        <span>{session ? session.user.name : 'Sign in'}</span>
+      </button>
+      <dialog ref={dialog} onCancel={close} aria-labelledby="account-heading">
+        <button className="icon close" aria-label="Close" onClick={close}>
+          <X />
+        </button>
+        <h2 id="account-heading">
+          {session ? session.user.name : signup ? 'Create your account' : 'Sign in'}
+        </h2>
+        {session ? (
+          <>
+            <p>
+              {session.user.email} · {session.user.role}
+            </p>
+            {session.user.role === 'admin' && (
+              <button className="primary" disabled={busy} onClick={simulate}>
+                Simulate one ball
+              </button>
+            )}
+            <button
+              className="secondary"
+              onClick={() => {
+                setSession(null);
+                close();
+              }}
+            >
+              Sign out
+            </button>
+          </>
+        ) : (
+          <form onSubmit={submit}>
+            {signup && (
+              <label>
+                Name
+                <input name="name" maxLength={60} autoComplete="name" required />
+              </label>
+            )}
+            <label>
+              Email
+              <input name="email" type="email" autoComplete="email" required />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                minLength={8}
+                placeholder="8+ characters"
+                required
+              />
+            </label>
+            <button className="primary" disabled={busy}>
+              {busy ? 'Please wait…' : signup ? 'Sign up' : 'Sign in'} <ArrowRight size={17} />
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="link alternate"
+              onClick={() => {
+                setSignup(!signup);
+                setNote('');
+              }}
+            >
+              {signup ? 'Have an account? Sign in' : 'New to Krikbuzz? Sign up'}
+            </button>
+          </form>
+        )}
+        <div role="alert">{note}</div>
+      </dialog>
+    </>
+  );
+}
+
+function Sound({ match }) {
+  const audio = useRef(null);
+  const [enabled, setEnabled] = useState(false);
+  const prior = useRef(null);
+  function play(high) {
+    const context = audio.current;
+    if (!context || context.state !== 'running') return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.value = high ? 690 : 350;
+    gain.gain.setValueAtTime(0.065, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.26);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.27);
+  }
+  const last = match?.balls.at(-1);
+  useEffect(() => {
+    if (enabled && last && last.seq === prior.current + 1 && (last.isWicket || last.runs >= 4))
+      play(!last.isWicket);
+    prior.current = last?.seq;
+  }, [last, enabled]);
+  if (!window.AudioContext) return null;
+  return (
+    <button
+      className="icon"
+      title="Boundary and wicket sounds"
+      aria-label="Boundary and wicket sounds"
+      aria-pressed={enabled}
+      onClick={async () => {
+        if (!enabled) {
+          audio.current ??= new AudioContext();
+          await audio.current.resume();
+          play(true);
+        }
+        setEnabled(!enabled);
+      }}
+    >
+      {enabled ? <Volume2 /> : <VolumeX />}
+    </button>
+  );
+}
+
+function App() {
+  const { match, connection, retry } = useMatch();
+  const [tab, setTab] = useState(tabs[0]);
+  function navigate(name) {
+    setTab(name);
+    window.scrollTo(0, 0);
+  }
+  const offline = ['Offline', 'Reconnecting'].includes(connection);
+  return (
+    <>
+      <header>
+        <div className="frame header-row">
+          <Logo />
+          <nav aria-label="Match views">
+            {tabs.map((name) => (
+              <button
+                key={name}
+                aria-current={name === tab ? 'page' : undefined}
+                onClick={() => navigate(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+          <div className="actions">
+            <Sound match={match} />
+            <Account />
+          </div>
+        </div>
+      </header>
+      <main className="frame">
+        {offline && (
+          <div className="notice" role="status">
+            <WifiOff size={18} />
+            {match
+              ? 'Connection lost. Showing the last saved score.'
+              : 'Match unavailable. Reconnecting…'}
+            <button onClick={retry}>
+              <RefreshCw size={15} /> Retry
+            </button>
+          </div>
+        )}
+        {!match ? (
+          <section className="loading" role="status">
+            Connecting to the match…
+          </section>
+        ) : (
+          <>
+            <h1 className="sr">Krikbuzz Live cricket match centre</h1>
+            <Hero match={match} connection={connection} />
+            <div className="grid">
+              <div className="col">
+                {tab === tabs[0] && <Current match={match} navigate={navigate} />}
+                {tab === tabs[1] ? (
+                  <Scorecard match={match} />
+                ) : (
+                  <Feed
+                    key={tab + match.roundId}
+                    full={tab === tabs[2]}
+                    match={match}
+                    navigate={navigate}
+                  />
+                )}
+              </div>
+              <aside className="col">
+                <Graph match={match} />
+                <Info match={match} />
+              </aside>
+            </div>
+            <footer>
+              Simulated cricket · Five overs per innings · Match play restarts automatically
+            </footer>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById('root')).render(<App />);

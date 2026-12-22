@@ -1,8 +1,12 @@
-# Day 1 architecture
+# Day 2 architecture
 
 ~~~mermaid
 flowchart TD
-    Page[Browser preview] --> API[Express API]
+    Page[React client] --> API[Express API]
+    Page -->|Reconnect with since| Hub[WebSocket hub]
+    Hub -->|Missed and live balls| Page
+    Hub -->|Ordered cursor| Store
+    Tick -->|Confirmed insert| Hub
     API --> Auth[JWT and role check]
     Auth --> Users[(Users)]
     Auth -->|Admin action| Tick[Simulator]
@@ -28,8 +32,24 @@ flowchart TD
 
 Two fictional teams play five overs per innings. Wides and no-balls add one extra without consuming a legal ball. The only wicket is bowled. No-ball protection carries through a wide until the next legal delivery. Byes, runs off a no-ball, run-outs and other dismissal variants are outside this simulator. The result is visible until the next tick.
 
-The preview reads the score each second and fetches recent deliveries when seq changes. It is a debugging aid. It cannot demonstrate the one-second WebSocket delivery requirement. The simulator interval is a target under normal operating conditions, not a guarantee during server or database failure.
+## Live updates and reconnect
 
-## Day 2 handoff
+The React hook gets firstSeq from the current match, requests the current round's history and uses the same pure scoring module as the server. For round 12 starting at seq 785 it reads only events after 784. This bounds normal page loads even with weeks of history. The client then opens /ws?matchId=demo&since=N where N is the last sequence it actually applied.
 
-Implement /ws?matchId=demo&since=<seq> on the same HTTP server. Register a buffer before reading the upper replay boundary. Replay stored events through that boundary, drain newer buffered events in order, deduplicate by seq, then switch to live delivery. Test disconnects during replay and measure every delivery across 50 clients on the deployed service. Build React views around the verified API. Keep AI, chat and prediction work off the critical score update path.
+When the last received delivery is 105 and the server has advanced to 110, the hub does the following.
+
+1. Attach a private queue before capturing the committed high-water mark, here 110.
+2. Query MongoDB for 105 < seq <= 110 in increasing order. Stream one JSON message per delivery.
+3. Queue 111 and 112 if they arrive during replay.
+4. Drain them synchronously, discard duplicates and switch to direct delivery of 113 onwards. A sequence gap closes the socket so the client can resume.
+5. Ping each connection every 20 seconds. The browser also watches for a silent feed and retries with increasing delay and jitter. It retains the last score when offline.
+
+The server serializes a live event once and sends the same JSON to connected sockets. A slow consumer with excessive queued data is disconnected and can resume from its last applied seq. The REST route remains available for independent history queries.
+
+## Scaling and limits
+
+One process owns the match. Additional instances would require one authoritative writer, shared event distribution and shared rate limits. Redis Pub/Sub could handle fan-out while the MongoDB log still handles missed events. With very large audiences, measure socket memory, outgoing bandwidth, event-loop lag and reconnect bursts before deciding where to scale. Monitor database storage because the append-only delivery log grows continuously.
+
+## Local verification
+
+The test suite covers auth, roles, overs, free hits, chase and result handling, persistence, 10,000 scoring transitions, invalid WS upgrades, reconnect and 50 clients. A controlled test pauses database replay mid-stream so that two new deliveries arrive during it. The separate test:live command exercises the actual simulator at normal speed. Local results do not establish hosted latency. Repeat the 50-client test against the final deployment before submission.

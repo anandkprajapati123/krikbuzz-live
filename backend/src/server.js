@@ -1,3 +1,4 @@
+import {attachHub} from './websocket/hub.js';
 import dotenv from 'dotenv';
 import {once} from 'node:events';
 import {connectDatabase} from './database.js';
@@ -15,9 +16,11 @@ try {
   const app = createApp(simulator, JWT_SECRET);
   const server = app.listen(Number(PORT), host);
   await once(server, 'listening');
+  const stopHub = attachHub(server, simulator);
   simulator.start();
   console.log('Krikbuzz Live at http://' + host + ':' + PORT + ' | Last seq ' + simulator.snapshot().seq);
   async function shutdown() {
+    stopHub();
     server.close();
     await simulator.stop();
     await disconnect();

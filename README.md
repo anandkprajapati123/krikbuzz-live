@@ -1,6 +1,17 @@
-# Krikbuzz Live • Day 1
+# Krikbuzz Live • Day 2
 
-A local, two-innings cricket simulator and authentication API for India AI Open. The included browser page is a development preview using HTTP polling. The competition build still needs React, WebSockets, predictions, chat, AI and deployment.
+A mobile-first T5 cricket match centre for India AI Open. Delhi Falcons and Mumbai Waves play an automated demo every 2.5 seconds per delivery. A single Node process serves React, REST and plain WebSockets. All scoring runs locally without an external cricket API.
+
+## What works
+
+- A live score, over chips, chase target, current and required run rates, complete batting and bowling scorecards, and a runs-by-over chart.
+- Ball-by-ball feed with innings, wicket and boundary filters. Sounds for boundaries and wickets are opt-in.
+- Signup, login, fan and admin permissions, MongoDB persistence, automatic reconnect, ordered replay and connection states.
+- Still pending for the competition are predictions, leaderboard, chat, moderation, LLM commentary, match Q&A, final accessibility checks, public deployment and testing on that URL.
+
+## Running from Day 1
+
+Apply the Day 2 patch once in the original repository as described in the download. Keep your existing .env and .data. Then run npm ci, npm test and npm start from the root. The prestart script builds React. There is no separate frontend install or second server. Stop and restart after editing React, or run npm run build and refresh the page. A page refresh resets the in-memory login.
 
 ## First run on Windows
 
@@ -16,15 +27,20 @@ npm start
 
 Setup creates a private .env with a random JWT secret. Running setup again preserves the existing file. If you created .env manually, make sure JWT_SECRET is populated. The first test or start downloads a MongoDB binary once. Internet access and room for the database are required. Allow a few minutes on a slow connection.
 
-Open [the preview](http://127.0.0.1:5000). The score or sequence should change every 2.5 seconds. Register a disposable test account, log out, then log in. The page holds the token in memory and signs out on refresh. There are no shared test credentials.
+Open [the match centre](http://127.0.0.1:5000). The score or sequence should change every 2.5 seconds. Register a disposable test account, log out, then log in. The page holds the token in memory and signs out on refresh. There are no shared test credentials.
 
 In a **second terminal** at the same root, run the following with the server running.
 
 ~~~sh
 npm run smoke
+npm run test:live
 ~~~
 
-Expect PASS after about six seconds. The script reads health, observes two new deliveries and checks their sequence. It writes no user data.
+The smoke test takes about six seconds. The live test connects 50 local clients, timestamps four live deliveries per client, then disconnects one client for two deliveries. It checks ordered catch-up followed by the next live ball. Expect roughly 18 seconds at normal pace. It does not create users. The measurement starts at server event creation and ends when the Node client parses the event, including the database insert. It excludes DOM rendering and external network latency.
+
+## Browser checks
+
+Open two tabs and compare the sequence under Innings stats. In one tab select Offline in browser developer tools for 6–8 seconds. Restore networking. In the Network panel select WS. The new connection should use the last received sequence. Compare both tabs again. The first tab should catch up without a refresh. Select Scorecard, change the feed filters and try the optional sound toggle.
 
 ## Local database and Atlas
 
@@ -36,16 +52,16 @@ Expect PASS after about six seconds. The script reads health, observes two new d
 
 ## Try the roles
 
-1. Sign up on the preview and confirm the account says fan.
+1. Click Sign in, choose Sign up and register. Click your name and confirm the role is fan.
 2. Stop the server. Run the command below using the registered email of a test account you own.
-3. Start again, log in and click **Simulate one ball**. This operator-only command is the only way provided to grant admin privileges.
+3. Start again, log in, click your name and choose **Simulate one ball**. This operator-only command is the only way provided to grant admin privileges.
 
 ~~~sh
 npm run admin -- your-test-email@example.com
 npm start
 ~~~
 
-## Day 1 contract
+## Implemented API contract
 
 | Method | Path | Inputs and behaviour |
 | --- | --- | --- |
@@ -55,6 +71,9 @@ npm start
 | GET | /api/matches | Returns matches array with the current demo snapshot and sequence |
 | GET | /api/matches/demo/balls?since=12 | Returns balls with seq greater than 12 in ascending order |
 | POST | /api/matches/demo/simulate | Authorization header with Bearer followed by a space and the admin token. Adds one delivery |
+| WS | /ws?matchId=demo&since=12 | Plain WebSocket. Every ball after 12 in order, then live events. |
+
+The ball stream uses one JSON message per event. Each contains type equal to ball, seq, matchId, roundId, innings, over, ball, batter, bowler, outcome, runs, extras, isLegal, isWicket and timestamp. The matches response also includes firstSeq, the first sequence of the current round.
 
 Use JSON request bodies. The demo uses five overs per innings. The over field is one-based. A ball field identifies the next legal delivery slot and may repeat on an extra. Only seq uniquely orders deliveries. Inspect a short range by setting since to roughly five below the latest sequence.
 
@@ -63,33 +82,29 @@ Use JSON request bodies. The demo uses five overs per innings. The over field is
 - In backend/src/services/scoreEngine.js trace the sequence 1, 4, 0, W, 2, WD, 0. Seven events contribute eight runs, one wicket and six legal balls. The run rate is 8.00. Find the automated test for this case.
 - Add a test of your own. Try a no-ball followed by a wide and a six. Predict the runs, legal balls, free-hit flag and sequence before running it.
 - In backend/src/auth.js explain why passing role=admin at signup has no effect. In simulator.js find where the state changes after the database write.
-- Stop and start again. Check that the sequence resumes. Day 2 will use that same number in WebSocket replay.
+- Stop and start again. Check that the sequence resumes. The client passes that same number as since on reconnect.
 
-## First public commit
+## Code walkthrough
 
-Create an empty public repository called krikbuzz-live on GitHub, without an initial README, license or .gitignore. After reviewing and testing the source, run these commands from the extracted project root. Replace YOUR_USERNAME before adding the remote.
+| File | What to trace |
+| --- | --- |
+| backend/src/services/simulator.js | A ball is persisted before subscribers are notified. |
+| backend/src/websocket/hub.js | Each reconnect has a private queue while the database cursor reads missed balls. |
+| frontend/src/useMatch.js | Bootstrap the round once, apply contiguous events, ignore duplicates and reconnect. |
+| frontend/src/Match.jsx | Calculate player statistics, filter the event feed and render each view. |
+| backend/tests/live.test.js | Pause replay deliberately, produce two new events and check the final order. |
 
-~~~sh
-git init -b main
-git add .gitignore .env.example package.json package-lock.json backend README.md ARCHITECTURE.md
-git status --short
-git diff --cached --stat
-~~~
+## Deployment preparation
 
-Verify that .env, .data, node_modules and credentials are absent. Then commit only the work you have reviewed and can explain.
+Run this as a single always-on web service supporting WebSocket upgrades. Use a persistent external MongoDB database, one instance and one simulator. Build from the repository root with npm ci --include=dev && npm run build. Start with npm run serve. Set NODE_ENV=production, a private JWT_SECRET and MONGODB_URI through the hosting provider. The service uses PORT from the environment. Serve HTTPS and allow WSS at /ws on the same host. Check /api/health and the UI in a private browser window. Configure forwarding and authentication rate limits to suit the actual proxy before launch. Do not publish credentials, local test data or .env.
 
-~~~sh
-git commit -m "Build demo cricket engine, persistent replay API and fan authentication"
-git remote add origin https://github.com/YOUR_USERNAME/krikbuzz-live.git
-git push -u origin main
-~~~
-
-Keep genuine commits across the five working days. Do not backdate commits. For final submission, include the actual live URL, safe test access, feature status, measured latency results and updated architecture. Do not submit this starter as the finished entry.
+Keep genuine commits and note your own changes in the AI usage log. Do not mark the competition declaration until it accurately reflects your work.
 
 ## AI usage log
 
 | Stage | Assistance | Personal work to record |
 | --- | --- | --- |
 | Day 1 | ChatGPT/Codex generated the initial server, score engine, auth, database integration, preview, tests and documentation from the supplied brief and ran local checks. | Add your actual review, tests, changes and decisions before submitting. |
+| Day 2 | ChatGPT/Codex implemented the React client, shared scoring, WebSocket replay, integration tests and local 50-client check. | Record your review, experiments, edits and deployment results. |
 
 Update this log as you work. Only sign the authorship declaration if it accurately reflects your work and the competition rules.

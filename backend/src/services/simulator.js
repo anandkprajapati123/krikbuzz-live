@@ -15,6 +15,7 @@ async function restore() {
 
 export async function createSimulator() {
   let current = await restore();
+  const listeners = new Set();
   let pending;
   let timer;
   async function advance() {
@@ -23,11 +24,21 @@ export async function createSimulator() {
       await Ball.create(next.ball);
     } catch (error) {
       // If acknowledgement was lost, reread before assigning another sequence.
+      const previousSeq = current.seq;
       current = await restore();
+      if (current.seq > previousSeq) {
+        const recovered = await Ball.find({matchId: 'demo', seq: {$gt: previousSeq, $lte: current.seq}})
+          .select('-_id').sort({seq: 1}).lean();
+        for (const row of recovered) notify({type: 'ball', ...row});
+      }
       throw error;
     }
     current = next.state;
+    notify(next.ball);
     return next.ball;
+  }
+  function notify(ball) {
+    for (const listener of listeners) listener(ball);
   }
   function tick() {
     // A simultaneous admin click and timer share one in-flight insert.
@@ -36,6 +47,10 @@ export async function createSimulator() {
   }
   return {
     tick,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     snapshot: () => scoreboard(current),
     start() {
       if (!timer) timer = setInterval(() => tick().catch(error =>

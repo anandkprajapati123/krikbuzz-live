@@ -12,7 +12,7 @@ function innings(team) {
   };
 }
 export function initialState(roundId = 1, seq = 0) {
-  return {id: 'demo', roundId, seq, innings: 1, status: 'live',
+  return {id: 'demo', roundId, seq, firstSeq: seq + 1, innings: 1, status: 'live',
     cards: [innings(0), innings(1)], target: null, result: null};
 }
 export function scoreboard(state) {

@@ -9,7 +9,7 @@ export function createApp(simulator, secret) {
   const {router, requireUser, requireAdmin} = auth(secret);
   app.disable('x-powered-by');
   app.use(express.json({limit: '16kb'}));
-  app.use(express.static(fileURLToPath(new URL('../preview/', import.meta.url))));
+  app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
