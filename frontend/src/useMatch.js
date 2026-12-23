@@ -16,7 +16,9 @@ export async function api(route, { body, token, signal } = {}) {
   return data;
 }
 
-export function useMatch() {
+export function useMatch(onCommunity) {
+  const handle = useRef(onCommunity);
+  handle.current = onCommunity;
   const [match, setMatch] = useState(null);
   const [connection, setConnection] = useState('Connecting');
   const tryNow = useRef(null);
@@ -69,6 +71,7 @@ export function useMatch() {
         url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
         url.searchParams.set('matchId', 'demo');
         url.searchParams.set('since', state.seq);
+        url.searchParams.set('events', '1');
         const ws = new WebSocket(url);
         socket = ws;
         function resetWatch() {
@@ -80,12 +83,16 @@ export function useMatch() {
           if (stopped) return;
           resetWatch();
           setConnection('Live');
+          handle.current?.({ type: 'connected' });
         };
         ws.onmessage = (event) => {
           if (stopped || socket !== ws) return;
           try {
             const ball = JSON.parse(event.data);
-            if (ball.type !== 'ball') return;
+            if (ball.type !== 'ball') {
+              handle.current?.(ball);
+              return;
+            }
             apply(ball);
             publish();
             failures = 0;

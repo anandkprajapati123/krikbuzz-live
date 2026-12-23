@@ -1,4 +1,4 @@
-# Day 2 architecture
+# Day 3 architecture
 
 ~~~mermaid
 flowchart TD
@@ -45,6 +45,29 @@ When the last received delivery is 105 and the server has advanced to 110, the h
 5. Ping each connection every 20 seconds. The browser also watches for a silent feed and retries with increasing delay and jitter. It retains the last score when offline.
 
 The server serializes a live event once and sends the same JSON to connected sockets. A slow consumer with excessive queued data is disconnected and can resume from its last applied seq. The REST route remains available for independent history queries.
+
+## Predictions and chat
+
+~~~mermaid
+flowchart TD
+    Fan[Signed-in fan] --> Pick[Validate next over]
+    Pick --> Picks[(Predictions)]
+    Saved[Stored delivery] --> End{Over or innings end?}
+    End -->|Yes| Score[Score pending picks]
+    Score --> Picks
+    Picks --> Rank[Aggregate points]
+    Rank --> WS[Community events]
+    Fan --> Limit[Rolling chat limit]
+    Limit --> Filter[Rules and configured LLM]
+    Filter -->|Approved| Chat[(Chat messages)]
+    Chat --> WS
+~~~
+
+The server selects the next unstarted over. One-based over numbers follow the batting innings. During the last over of innings one the first over of innings two opens. During the final scheduled over of innings two the first over of the next demo round opens. roundId separates repeated demo cycles. Each pick is bound to a match, round, innings, over and user through a compound unique index. Server validation uses the committed match state and waits for any active delivery write.
+
+Points reflect all runs, including extras. As a design choice, an innings ending mid-over settles that partial over using the actual runs. A prediction for an over that never begins is void and excluded from the leaderboard. Only pending records can change during settlement. On restart the server reconciles pending predictions with stored deliveries. Aggregating scored records avoids duplicate increments. Ranks accumulate across demo rounds for the same match ID.
+
+The app opts into community events using events=1. Each approved chat is persisted before publication. Clients merge by message ID, fetch recent chat and standings on reconnect, and reload their private prediction history after scoring. Public chat events exclude email, password, token and user ID. The latest five attempt timestamps are retained on the account document. An atomic conditional MongoDB update reserves a slot before invoking moderation. That policy limits the single demo match per account across tabs. Provider timeouts and unexpected responses block publication. The small local rules filter is a development fallback when no provider is configured.
 
 ## Scaling and limits
 

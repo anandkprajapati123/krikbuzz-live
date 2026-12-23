@@ -35,8 +35,19 @@ export function attachHub(server, simulator, readHistory = history) {
     }
   });
 
-  async function connect(ws, since) {
-    const peer = { ws, sent: since, queue: [], alive: true };
+  // Opt in to community events. Default clients see only ordered ball messages.
+  function fanEvent(event) {
+    const json = JSON.stringify(event);
+    for (const peer of peers) {
+      if (!peer.community || peer.ws.readyState !== WebSocket.OPEN) continue;
+      if (peer.ws.bufferedAmount > 1024 * 1024) peer.ws.close(1013, 'Reconnect');
+      else peer.ws.send(json);
+    }
+  }
+  simulator.events.on('message', fanEvent);
+
+  async function connect(ws, since, community) {
+    const peer = { ws, community, sent: since, queue: [], alive: true };
     peers.add(peer);
     ws.on('close', () => peers.delete(peer));
     ws.on('error', () => ws.terminate());
@@ -84,7 +95,9 @@ export function attachHub(server, simulator, readHistory = history) {
       return;
     }
     hub.handleUpgrade(req, socket, head, (ws) => {
-      connect(ws, Number(value)).catch(() => ws.close(1011, 'Could not load history'));
+      connect(ws, Number(value), q.get('events') === '1').catch(() =>
+        ws.close(1011, 'Could not load history')
+      );
     });
   }
   server.on('upgrade', upgrade);
@@ -101,6 +114,7 @@ export function attachHub(server, simulator, readHistory = history) {
 
   return function stop() {
     unsubscribe();
+    simulator.events.off('message', fanEvent);
     clearInterval(timer);
     server.off('upgrade', upgrade);
     for (const { ws } of peers) ws.terminate();

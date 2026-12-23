@@ -7,11 +7,12 @@ import { Logo } from './Brand.jsx';
 import { useMatch, api } from './useMatch.js';
 import { Hero, Current, Graph, Info, Feed, Scorecard } from './Match.jsx';
 
-const tabs = ['Overview', 'Scorecard', 'Ball by ball'];
+import { useCommunity, Predict, Board, MyPicks, Chat } from './Community.jsx';
+import './community.css';
 
-function Account() {
-  const dialog = useRef(null);
-  const [session, setSession] = useState(null);
+const tabs = ['Overview', 'Scorecard', 'Ball by ball', 'Fan zone'];
+
+function Account({ dialog, session, setSession }) {
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -169,7 +170,11 @@ function Sound({ match }) {
 }
 
 function App() {
-  const { match, connection, retry } = useMatch();
+  const dialog = useRef(null);
+  const [session, setSession] = useState(null);
+  const fan = useCommunity(session);
+  const signIn = () => dialog.current.showModal();
+  const { match, connection, retry } = useMatch(fan.onEvent);
   const [tab, setTab] = useState(tabs[0]);
   function navigate(name) {
     setTab(name);
@@ -194,7 +199,7 @@ function App() {
           </nav>
           <div className="actions">
             <Sound match={match} />
-            <Account />
+            <Account dialog={dialog} session={session} setSession={setSession} />
           </div>
         </div>
       </header>
@@ -218,25 +223,54 @@ function App() {
           <>
             <h1 className="sr">Krikbuzz Live cricket match centre</h1>
             <Hero match={match} connection={connection} />
-            <div className="grid">
-              <div className="col">
-                {tab === tabs[0] && <Current match={match} navigate={navigate} />}
-                {tab === tabs[1] ? (
-                  <Scorecard match={match} />
-                ) : (
-                  <Feed
-                    key={tab + match.roundId}
-                    full={tab === tabs[2]}
-                    match={match}
-                    navigate={navigate}
-                  />
-                )}
+            {fan.problem && (
+              <div className="notice">
+                {fan.problem}
+                <button onClick={fan.reload}>Retry</button>
               </div>
-              <aside className="col">
-                <Graph match={match} />
-                <Info match={match} />
-              </aside>
-            </div>
+            )}
+            {tab === tabs[3] ? (
+              <div className="grid fan-grid">
+                <div className="col">
+                  <Chat key={session?.user.id} fan={fan} signIn={signIn} offline={offline} />
+                  <MyPicks fan={fan} signIn={signIn} />
+                </div>
+                <aside className="col">
+                  <Predict match={match} fan={fan} signIn={signIn} offline={offline} />
+                  <Board fan={fan} />
+                </aside>
+              </div>
+            ) : (
+              <div className="grid">
+                <div className="col">
+                  {tab === tabs[0] && <Current match={match} navigate={navigate} />}
+                  {tab === tabs[0] && (
+                    <Predict
+                      match={match}
+                      fan={fan}
+                      signIn={signIn}
+                      offline={offline}
+                      goChat={() => navigate(tabs[3])}
+                    />
+                  )}
+                  {tab === tabs[1] ? (
+                    <Scorecard match={match} />
+                  ) : (
+                    <Feed
+                      key={tab + match.roundId}
+                      full={tab === tabs[2]}
+                      match={match}
+                      navigate={navigate}
+                    />
+                  )}
+                </div>
+                <aside className="col">
+                  <Graph match={match} />
+                  {tab === tabs[0] && <Board fan={fan} />}
+                  <Info match={match} />
+                </aside>
+              </div>
+            )}
             <footer>
               Simulated cricket · Five overs per innings · Match play restarts automatically
             </footer>

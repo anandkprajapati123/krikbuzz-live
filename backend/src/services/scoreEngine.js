@@ -1,3 +1,4 @@
+import {nextPrediction} from './predictionRules.js';
 // A short two-innings demo. Each team has 11 fictional players.
 export const OVERS = 5;
 const teams = [
@@ -26,7 +27,7 @@ export function scoreboard(state) {
   const needed = state.target === null ? null : Math.max(0, state.target - active.runs);
   const requiredRate = needed !== null && ballsLeft && state.status === 'live'
     ? Number((6 * needed / ballsLeft).toFixed(2)) : null;
-  return {...state, cards, maxOvers: OVERS, ballsLeft, needed, requiredRate};
+  return {...state, cards, nextPrediction:nextPrediction(state,OVERS), maxOvers: OVERS, ballsLeft, needed, requiredRate};
 }
 
 // No-ball and wide outcomes each award one extra. The only dismissal is bowled.

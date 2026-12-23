@@ -1,3 +1,5 @@
+import {EventEmitter} from 'node:events';
+import {createScorer} from './predictions.js';
 import {Ball} from '../models/index.js';
 import {initialState, deliver, randomOutcome, scoreboard} from './scoreEngine.js';
 
@@ -13,13 +15,16 @@ async function restore() {
   return state;
 }
 
-export async function createSimulator() {
+export async function createSimulator(choose = randomOutcome) {
   let current = await restore();
   const listeners = new Set();
+  const events = new EventEmitter();
+  const scorer = createScorer(() => current, event => events.emit('message',event));
+  await scorer.reconcile();
   let pending;
   let timer;
   async function advance() {
-    const next = deliver(current, randomOutcome(current));
+    const next = deliver(current, choose(current));
     try {
       await Ball.create(next.ball);
     } catch (error) {
@@ -39,6 +44,7 @@ export async function createSimulator() {
   }
   function notify(ball) {
     for (const listener of listeners) listener(ball);
+    scorer.onBall(ball);
   }
   function tick() {
     // A simultaneous admin click and timer share one in-flight insert.
@@ -46,7 +52,12 @@ export async function createSimulator() {
     return pending;
   }
   return {
-    tick,
+    tick, events, scorer,
+    async readyForPick() {
+      // Validate against a committed snapshot, including any delivery already in progress.
+      while (pending) await pending;
+      return scoreboard(current);
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -54,12 +65,13 @@ export async function createSimulator() {
     snapshot: () => scoreboard(current),
     start() {
       if (!timer) timer = setInterval(() => tick().catch(error =>
-        console.error('Simulator tick failed:', error.name)), 5000);
+        console.error('Simulator tick failed:', error.name)), 10000);
     },
     async stop() {
       clearInterval(timer);
       timer = undefined;
       await pending;
+      await scorer.flush();
     }
   };
 }

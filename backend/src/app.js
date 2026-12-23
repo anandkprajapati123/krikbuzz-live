@@ -1,9 +1,10 @@
+import {mountCommunity} from './community.js';
 import express from 'express';
 import {fileURLToPath} from 'node:url';
 import {auth} from './auth.js';
 import {Ball} from './models/index.js';
 
-export function createApp(simulator, secret) {
+export function createApp(simulator, secret, options) {
   if (!secret || secret.length < 32) throw new Error('Run npm run setup or set a strong JWT_SECRET in .env.');
   const app = express();
   const {router, requireUser, requireAdmin} = auth(secret);
@@ -21,6 +22,7 @@ export function createApp(simulator, secret) {
     if (id !== 'demo') return res.status(404).json({error: 'Unknown match.'});
     next();
   });
+  mountCommunity(app,simulator,requireUser,options);
   app.get('/api/matches/:id/balls', async (req, res) => {
     const since = req.query.since ?? '0';
     if (typeof since !== 'string' || !/^\d+$/.test(since) || !Number.isSafeInteger(Number(since))) {

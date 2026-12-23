@@ -4,6 +4,7 @@ const {Schema, model} = mongoose;
 const userSchema = new Schema({
   email: {type: String, required: true, unique: true, lowercase: true, trim: true},
   name: {type: String, required: true, maxlength: 60},
+  chatTimes: {type:[Number], select:false, default:[]},
   passwordHash: {type: String, required: true, select: false},
   role: {type: String, enum: ['fan', 'admin'], default: 'fan'}
 }, {timestamps: true, versionKey: false});
@@ -21,3 +22,30 @@ ballSchema.index({matchId: 1, seq: 1}, {unique: true});
 ballSchema.index({matchId: 1, roundId: 1, seq: 1});
 export const User = model('User', userSchema);
 export const Ball = model('Ball', ballSchema);
+
+const predictionSchema = new Schema({
+  matchId: {type:String,required:true},
+  roundId: {type:Number,required:true},
+  innings: {type:Number,enum:[1,2],required:true},
+  over: {type:Number,min:1,required:true},
+  userId: {type: Schema.Types.ObjectId, required:true, ref:'User'},
+  name: {type:String,required:true},
+  bucket: {type:String,enum:['0-5','6-10','11+'],required:true},
+  status: {type:String,enum:['pending','scored','void'],default:'pending'},
+  points: {type:Number,default:null},
+  actualRuns: {type:Number,default:null}
+}, {timestamps:true,versionKey:false});
+predictionSchema.index({matchId:1,roundId:1,innings:1,over:1,userId:1},{unique:true});
+predictionSchema.index({matchId:1,status:1,roundId:1});
+predictionSchema.index({matchId:1,userId:1,_id:-1});
+export const Prediction = model('Prediction', predictionSchema);
+
+const chatSchema = new Schema({
+  matchId:{type:String,required:true},
+  userId:{type:Schema.Types.ObjectId,ref:'User',required:true},
+  name:{type:String,required:true},
+  text:{type:String,required:true,maxlength:280},
+  createdAt:{type:Date,default: Date.now}
+}, {versionKey:false});
+chatSchema.index({matchId:1,_id:-1});
+export const Chat = model('Chat',chatSchema);
