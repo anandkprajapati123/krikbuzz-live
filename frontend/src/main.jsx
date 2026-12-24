@@ -10,7 +10,9 @@ import { Hero, Current, Graph, Info, Feed, Scorecard } from './Match.jsx';
 import { useCommunity, Predict, Board, MyPicks, Chat } from './Community.jsx';
 import './community.css';
 
-const tabs = ['Overview', 'Scorecard', 'Ball by ball', 'Fan zone'];
+import { Ask, Results, LastResult, useHistory } from './Insights.jsx';
+
+const tabs = ['Overview', 'Scorecard', 'Ball by ball', 'Fan zone', 'History'];
 
 function Account({ dialog, session, setSession }) {
   const [signup, setSignup] = useState(false);
@@ -174,7 +176,12 @@ function App() {
   const [session, setSession] = useState(null);
   const fan = useCommunity(session);
   const signIn = () => dialog.current.showModal();
-  const { match, connection, retry } = useMatch(fan.onEvent);
+  const [version, refresh] = useState(0);
+  const { match, connection, retry } = useMatch((event) => {
+    fan.onEvent(event);
+    if (['review', 'connected', 'leaderboard'].includes(event.type)) refresh((n) => n + 1);
+  });
+  const history = useHistory(match, version);
   const [tab, setTab] = useState(tabs[0]);
   function navigate(name) {
     setTab(name);
@@ -229,7 +236,12 @@ function App() {
                 <button onClick={fan.reload}>Retry</button>
               </div>
             )}
-            {tab === tabs[3] ? (
+            {tab !== tabs[4] && (
+              <LastResult round={history.data?.rounds[0]} open={() => navigate(tabs[4])} />
+            )}
+            {tab === tabs[4] ? (
+              <Results history={history} />
+            ) : tab === tabs[3] ? (
               <div className="grid fan-grid">
                 <div className="col">
                   <Chat key={session?.user.id} fan={fan} signIn={signIn} offline={offline} />
@@ -241,7 +253,7 @@ function App() {
                 </aside>
               </div>
             ) : (
-              <div className="grid">
+              <div className="grid match-grid">
                 <div className="col">
                   {tab === tabs[0] && <Current match={match} navigate={navigate} />}
                   {tab === tabs[0] && (
@@ -265,6 +277,7 @@ function App() {
                   )}
                 </div>
                 <aside className="col">
+                  <Ask offline={offline} ai={history.data?.ai} match={match} />
                   <Graph match={match} />
                   {tab === tabs[0] && <Board fan={fan} />}
                   <Info match={match} />

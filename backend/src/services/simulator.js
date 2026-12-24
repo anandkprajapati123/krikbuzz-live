@@ -1,3 +1,4 @@
+import {localLine} from './commentary.js';
 import {EventEmitter} from 'node:events';
 import {createScorer} from './predictions.js';
 import {Ball} from '../models/index.js';
@@ -25,6 +26,8 @@ export async function createSimulator(choose = randomOutcome) {
   let timer;
   async function advance() {
     const next = deliver(current, choose(current));
+    next.ball.commentary = localLine(next.ball);
+    next.ball.commentarySource = 'local';
     try {
       await Ball.create(next.ball);
     } catch (error) {

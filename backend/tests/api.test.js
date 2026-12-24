@@ -1,3 +1,4 @@
+import {createModel} from '../src/services/llm.js';
 import {test, before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -11,7 +12,7 @@ let close, server, simulator, base;
 before(async () => {
   close = await connectDatabase({temporary: true});
   simulator = await createSimulator();
-  server = createApp(simulator, randomBytes(48).toString('hex')).listen(0, '127.0.0.1');
+  server = createApp(simulator, randomBytes(48).toString('hex'), {model: createModel({})}).listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = 'http://127.0.0.1:' + server.address().port;
 });

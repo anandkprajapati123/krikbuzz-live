@@ -334,8 +334,8 @@ export function Feed({ match: m, full, navigate }) {
                 {b.bowler} to {b.batter}
               </b>
               <small>
-                {b.isWicket ? 'Bowled' : labels[b.outcome]}
-                {b.extras ? ' · 1 extra' : ''}
+                {b.commentarySource === 'llm' && <span className="ai-line">AI</span>}
+                {b.commentary || labels[b.outcome] + (b.extras ? ' · 1 extra' : '')}
               </small>
             </div>
             <small className="cursor">#{b.seq}</small>

@@ -1,4 +1,4 @@
-# Day 3 architecture
+# Day 4 architecture
 
 ~~~mermaid
 flowchart TD
@@ -30,7 +30,7 @@ flowchart TD
 
 ## Scope and trade-offs
 
-Two fictional teams play five overs per innings. Wides and no-balls add one extra without consuming a legal ball. The only wicket is bowled. No-ball protection carries through a wide until the next legal delivery. Byes, runs off a no-ball, run-outs and other dismissal variants are outside this simulator. The result is visible until the next tick.
+Two fictional teams play five overs per innings. Wides and no-balls add one extra without consuming a legal ball. The only wicket is bowled. No-ball protection carries through a wide until the next legal delivery. Byes, runs off a no-ball, run-outs and other dismissal variants are outside this simulator. The hero resets at the next tick. The last final stays below the score and the last six completed rounds remain in History.
 
 ## Live updates and reconnect
 
@@ -69,10 +69,36 @@ Points reflect all runs, including extras. As a design choice, an innings ending
 
 The app opts into community events using events=1. Each approved chat is persisted before publication. Clients merge by message ID, fetch recent chat and standings on reconnect, and reload their private prediction history after scoring. Public chat events exclude email, password, token and user ID. The latest five attempt timestamps are retained on the account document. An atomic conditional MongoDB update reserves a slot before invoking moderation. That policy limits the single demo match per account across tabs. Provider timeouts and unexpected responses block publication. The small local rules filter is a development fallback when no provider is configured.
 
+## AI, match data and delayed updates
+
+~~~mermaid
+flowchart TD
+    Ball[Committed delivery] --> Live[Broadcast with local line]
+    Ball --> Write[Compose commentary]
+    Write --> Check{Allowed phrases?}
+    Check -->|Yes| Update[Store wording by seq]
+    Check -->|No| Keep[Keep local line]
+    Update --> Notify[Notify opted-in clients]
+    Ask[Question] --> Topic[Classify topic]
+    Topic --> Guard{Supported by data?}
+    Guard -->|No| Refuse[Refuse]
+    Guard -->|Yes| Stats[Calculate answer]
+    Saved[(Saved balls)] --> Stats
+    Saved --> Facts[Innings facts]
+    Facts --> Review[Select three verified facts]
+    Review --> History[History view]
+~~~
+
+- **Commentary** starts with a local line on the same insert as the scoring event. A subscriber schedules a promise separately from fan-out. The model composes an opening and ending from a safe vocabulary specific to the outcome. The validator accepts only recognized phrases, normalizes their order and supplies the known opening when necessary. Actual delivery names replace placeholders on the server. At most nine normalized templates are held in each process and simultaneous requests for an outcome share one promise. Repetition is the trade-off for predictable quota use. A failed outcome waits a minute before another attempt. The commentary fields can change. Scoring fields remain immutable.
+- **Delivery order** is determined exclusively by ball seq. Default sockets get only ball messages. A client with events=1 may also get a commentary update for an existing seq. The hub delays updates to queued balls until replay is drained. A missed annotation can be read again through the balls API. Pending model work is best effort. If the process stops mid-request the stored local line remains valid.
+- **Grounding** captures roundId and seq before inference. The API reads MongoDB to that cutoff and replays the same scoring function used by the simulator. A bounded question vocabulary rejects unknown entities and unsupported subjects. The model supplies a topic label. Only validated topics can invoke a stat calculation. The server renders numbers from the replay. Unsupported data produces a refusal. The latest result in the UI is a snapshot, so the displayed score can change while an answer is in flight.
+- **Reviews** use the innings-end sequence to compute candidate facts. The model selects three unique valid indices. A failed selection uses the first three available facts. InningsReview has a unique matchId, roundId and innings key. Old rounds without a review can be reconstructed locally from balls. The latest history response is shared per sequence and invalidated on a leaderboard or review event. Prediction winners come from summing scored picks per user per round after the scorer flushes. Every fan at the maximum shares the win. History exposes their display names and points.
+- **Provider failures** have a six-second request timeout and a temporary cooldown. A provider quota response triggers at least a minute of backoff. Scores, local commentary, supported stat answers and deterministic highlights still work. Configured chat moderation fails closed. An entirely unconfigured model uses the development rules. This fallback alone does not meet the AI requirements.
+
 ## Scaling and limits
 
-One process owns the match. Additional instances would require one authoritative writer, shared event distribution and shared rate limits. Redis Pub/Sub could handle fan-out while the MongoDB log still handles missed events. With very large audiences, measure socket memory, outgoing bandwidth, event-loop lag and reconnect bursts before deciding where to scale. Monitor database storage because the append-only delivery log grows continuously.
+One process owns the match. Additional instances would require one authoritative writer, shared event distribution and shared rate limits. Redis Pub/Sub could handle fan-out while the MongoDB log still handles missed events. With very large audiences, measure socket memory, outgoing bandwidth, event-loop lag and reconnect bursts before deciding where to scale. At 100,000 fans, socket memory and outbound traffic on a single node are likely early constraints. A burst of replay requests can saturate MongoDB. Test these hypotheses with per-node open connection counts, queue depths, egress, tail latency and reconnect rates. Add connection gateways behind a WebSocket-capable load balancer, keep one writer, use Redis for live distribution, cap slow sockets and recover from the durable journal. Cache summaries and leaderboards separately. Enforce shared model quotas and configure trusted proxy settings for the actual platform. Monitor database storage because the delivery log grows continuously.
 
 ## Local verification
 
-The test suite covers auth, roles, overs, free hits, chase and result handling, persistence, 10,000 scoring transitions, invalid WS upgrades, reconnect and 50 clients. A controlled test pauses database replay mid-stream so that two new deliveries arrive during it. The separate test:live command exercises the actual simulator at normal speed. Local results do not establish hosted latency. Repeat the 50-client test against the final deployment before submission.
+The test suite covers auth, roles, overs, free hits, chase and result handling, persistence, 10,000 scoring transitions, invalid WS upgrades, reconnect and 50 clients. A controlled test pauses database replay mid-stream so that two new deliveries arrive during it. The separate test:live command exercises the actual simulator at normal speed. The AI suite also holds a model response open during a delivery, verifies stored commentary and exercises refusals, tie scoring, legacy rounds and invalid highlights. Run npm run ai:check separately with the intended provider. Local results do not establish hosted latency. Repeat the 50-client test against the final deployment before submission.

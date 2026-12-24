@@ -1,3 +1,6 @@
+import {mountInsights} from './insights.js';
+import {createModel} from './services/llm.js';
+import {createModerator} from './services/moderation.js';
 import {mountCommunity} from './community.js';
 import express from 'express';
 import {fileURLToPath} from 'node:url';
@@ -22,7 +25,9 @@ export function createApp(simulator, secret, options) {
     if (id !== 'demo') return res.status(404).json({error: 'Unknown match.'});
     next();
   });
-  mountCommunity(app,simulator,requireUser,options);
+  const model = options?.model ?? createModel();
+  mountCommunity(app,simulator,requireUser,{moderator:createModerator(process.env,fetch,model), ...options});
+  app.locals.insights = mountInsights(app,simulator,model);
   app.get('/api/matches/:id/balls', async (req, res) => {
     const since = req.query.since ?? '0';
     if (typeof since !== 'string' || !/^\d+$/.test(since) || !Number.isSafeInteger(Number(since))) {

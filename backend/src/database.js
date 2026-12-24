@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import {mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {Ball, User, Prediction, Chat} from './models/index.js';
+import {Ball, User, Prediction, Chat, InningsReview} from './models/index.js';
 
 export async function connectDatabase({uri, temporary = false} = {}) {
   let local;
@@ -26,7 +26,7 @@ export async function connectDatabase({uri, temporary = false} = {}) {
       uri = local.getUri('krikbuzz');
     }
     await mongoose.connect(uri, {serverSelectionTimeoutMS: 10000});
-    await Promise.all([User.init(), Ball.init(), Prediction.init(), Chat.init()]);
+    await Promise.all([User.init(), Ball.init(), Prediction.init(), Chat.init(), InningsReview.init()]);
     return close;
   } catch (error) {
     await close();

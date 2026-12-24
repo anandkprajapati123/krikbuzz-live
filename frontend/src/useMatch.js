@@ -89,6 +89,14 @@ export function useMatch(onCommunity) {
           if (stopped || socket !== ws) return;
           try {
             const ball = JSON.parse(event.data);
+            if (ball.type === 'commentary') {
+              const { seq, commentary, commentarySource } = ball;
+              balls = balls.map((row) =>
+                row.seq === seq ? { ...row, commentary, commentarySource } : row
+              );
+              publish();
+              return;
+            }
             if (ball.type !== 'ball') {
               handle.current?.(ball);
               return;

@@ -1,4 +1,4 @@
-# Krikbuzz Live • Day 3
+# Krikbuzz Live • Day 4
 
 A mobile-first T5 cricket match centre for India AI Open. Delhi Falcons and Mumbai Waves play an automated demo every 2.5 seconds per delivery. A single Node process serves React, REST and plain WebSockets. All scoring runs locally without an external cricket API.
 
@@ -8,11 +8,13 @@ A mobile-first T5 cricket match centre for India AI Open. Delhi Falcons and Mumb
 - Ball-by-ball feed with innings, wicket and boundary filters. Sounds for boundaries and wickets are opt-in.
 - Signup, login, fan and admin permissions, MongoDB persistence, automatic reconnect, ordered replay and connection states.
 - Fan zone supports live per-match chat, one prediction per over, automatic scoring, recent picks and a live leaderboard across simulated rounds.
-- Local chat filtering works out of the box. A configurable LLM moderation path is included. Its provider responses have been mocked in automated tests. Real LLM verification, commentary, match Q&A, final accessibility checks, deployment and hosted load testing are pending.
+- **Ask the match** answers from the current round's saved balls and labels the round and sequence. A verified AI line can replace the immediate local commentary without delaying a delivery.
+- **History** keeps the last six completed rounds visible with match results, prediction winners and three highlights per innings. A result strip below the scoreboard links to the most recent final.
+- The provider is configurable. With no model, deterministic match answers, commentary, highlights and a limited word filter work locally. The AI requirements need a configured, tested model. Groq credentials, hosted checks, final accessibility review and deployment are still pending. This version runs as one server. Redis, offline mode, push and voice input are outside this build.
 
-## Upgrading from Day 2
+## Upgrading from Day 3
 
-Apply the Day 3 patch once in the original repository as described in the download. Keep your existing .env and .data. Then run npm ci, npm test and npm start from the root. The prestart script builds React. There is no separate frontend install or second server. Stop and restart after editing React, or run npm run build and refresh the page. A page refresh resets the in-memory login.
+Apply Day-4.patch once in your original 0.3.0 repository as described in START-HERE.txt. Keep your existing .env and .data. There are no new dependencies. Edit .env as described below and run npm test, npm run ai:check and npm start from the root. Skip ai:check only when intentionally testing local fallback mode. The prestart script builds React. There is no separate frontend install or second server. Stop and restart after editing .env or React.
 
 ## First run on Windows
 
@@ -50,11 +52,32 @@ Open two tabs and compare the sequence under Innings stats. In one tab select Of
 3. Open another tab. A message sent from the first tab appears in the second without a refresh. Inspect the leaderboard after scoring. New users appear after their first scored over.
 4. The Fan zone shows the most recent 50 messages and your last 15 predictions. Each account gets five nonempty, valid-length chat attempts in a rolling ten-second window, including messages that are rejected after moderation. A sixth attempt returns HTTP 429. A blocked message returns HTTP 422 and is never saved or broadcast.
 
-## Chat moderation configuration
+## Enable AI and verify the connection
 
-The UI displays Local filter when all three settings are blank. It uses a small word list for development and can miss abuse or block ordinary speech. This alone does not satisfy the competition AI moderation requirement.
+1. Create a key at [Groq Console](https://console.groq.com/keys). Add the line below to your existing **root .env** file. Replace the placeholder. Keep JWT_SECRET and the rest of your settings. Only the Node server reads these settings. Keep the real key out of .env.example, frontend code, screenshots, commits and chat.
 
-To enable LLM moderation, set CHAT_LLM_URL to a trusted HTTPS chat-completions endpoint, CHAT_LLM_MODEL to its model ID and CHAT_LLM_KEY to your provider key if required. Set them in the private server .env or deployment settings and restart. No changes are required for the local demo. Do not put keys in .env.example. After the rules check, the server sends the chat text and moderation instructions to that provider. The user profile and JWT are excluded. An ALLOW response publishes the message. BLOCK returns 422. Missing, unexpected or late provider responses return 503 without posting the message. Before public use verify both branches with the actual provider.
+~~~dotenv
+GROQ_API_KEY=replace_with_your_private_key
+~~~
+
+2. Run the following from the project root. The AI check sends five synthetic examples to the configured provider. It runs independently of the web server and consumes real provider quota. It exits with an error if the model is missing or any check falls back. npm test uses isolated temporary MongoDB and local test doubles and needs no key.
+
+~~~sh
+npm run ai:check
+npm start
+~~~
+
+3. Expect PASS for ball commentary, Ask the match, friendly chat, threat moderation and highlight selection. Check the configured model, key and provider quota on failure. An HTTP 429 means the provider is rate limiting requests. Wait before retrying. Restart the app after changing .env. If you see ECONNREFUSED when testing the web service, keep npm start running in the first terminal and wait for the server URL before running test:live in a second one.
+4. Default model **openai/gpt-oss-20b** can be overridden with GROQ_MODEL. See the [Groq quickstart](https://console.groq.com/docs/quickstart) and [model list](https://console.groq.com/docs/models). For an alternative provider, leave the Groq settings empty. Set CHAT_LLM_URL to a trusted HTTPS chat-completions endpoint or a local server at http://127.0.0.1:PORT/v1/chat/completions, CHAT_LLM_MODEL to its ID and CHAT_LLM_KEY if needed. A local model server and weights are separate from this repository.
+5. Provider requests contain a question, chat text, normalized delivery facts or numbered highlights depending on the feature. Account credentials and JWTs stay on the server. Avoid personal data in questions or chat. Moderation runs the word filter first. A model decision of ALLOW permits posting. BLOCK returns HTTP 422. If configured moderation cannot verify a message, the server returns 503 without saving it. The no-key word list is a development aid and can miss abuse.
+
+## Day 4 walkthrough
+
+- Open **Overview → Ask the match**. Try “Who is the top scorer?”, “How many runs in over 1?”, “Score kya hai?” or “How many runs do Mumbai need?” during the chase. Try “What will the final score be?” to see a refusal. Questions cover selected cricket stats in English and some Hinglish phrases. Ask one question at a time. Exact player names such as A. Dev match the simulated roster. Unsupported wording can be refused even for a fact available in the scorecard.
+- The model classifies a question into a constrained topic. The server uses stored deliveries up to a captured sequence for every number. The answer shows the round and sequence so it stays interpretable when another ball arrives. Local stats and AI-assisted answers are labeled separately.
+- Watch **Ball by ball**. A local line is available immediately. AI badges mark validated model-assisted wording. Identical outcomes reuse verified phrasing with the actual batter and bowler. A malformed response cannot add a shot direction, pace or invented name. Older Day 3 balls retain their original labels.
+- Open **History** after the first innings. Three highlights are selected from verified facts. At the end of the round, the result strip appears below the scoreboard. History lists the team result and the prediction winner separately. All participants tied for the highest sum of scored points in that round share the win, including a tie at zero. Void picks are excluded. With no scored picks, the UI says so. The Fan zone leaderboard still spans all rounds.
+- For a demo, sign into two different accounts in separate tabs. Pick the same bucket for the same over and avoid other picks in that round. If those are the only scored picks, both names should appear as joint winners. Refresh after the next round starts to confirm persistence.
 
 ## Local database and Atlas
 
@@ -89,10 +112,12 @@ npm start
 | GET | /api/matches/demo/leaderboard | Top 50 users ordered by total points and exact picks, then by name and ID |
 | POST | /api/matches/demo/chat | Bearer token and JSON text, 1–280 characters. Returns 201 on approval |
 | GET | /api/matches/demo/chat | Latest 50 messages in chronological order and the moderation mode |
+| POST | /api/matches/demo/ask | JSON {"question":"Who is the top scorer?"} returns {"answer":"..."}. Up to 240 characters, 20 requests per minute per IP. Response headers X-Match-Round, X-Match-Seq and X-Answer-Source identify the snapshot and source |
+| GET | /api/matches/demo/history | Last six completed rounds, current first innings once completed and AI provider status without credentials |
 | POST | /api/matches/demo/simulate | Authorization header with Bearer followed by a space and the admin token. Adds one delivery |
 | WS | /ws?matchId=demo&since=12 | Plain WebSocket. Every ball after 12 in order, then live events. |
 
-Append &events=1 to the WebSocket URL to also receive chat and leaderboard events. Plain clients remain compatible. The ball stream uses one JSON message per event. Each contains type equal to ball, seq, matchId, roundId, innings, over, ball, batter, bowler, outcome, runs, extras, isLegal, isWicket and timestamp. The matches response also includes firstSeq, the first sequence of the current round.
+Append &events=1 to the WebSocket URL to also receive chat, leaderboard, commentary and review events. Plain clients remain compatible. The ball stream uses one JSON message per event. Each contains type equal to ball, seq, matchId, roundId, innings, over, ball, batter, bowler, outcome, runs, extras, isLegal, isWicket and timestamp. Day 4 deliveries add commentary and commentarySource. A commentary event updates the matching seq and never advances the score. The matches response also includes firstSeq, the first sequence of the current round.
 
 Use JSON request bodies. The demo uses five overs per innings. The over field is one-based. A ball field identifies the next legal delivery slot and may repeat on an extra. Only seq uniquely orders deliveries. Inspect a short range by setting since to roughly five below the latest sequence.
 
@@ -122,7 +147,7 @@ Use JSON request bodies. The demo uses five overs per innings. The over field is
 
 ## Deployment preparation
 
-Run this as a single always-on web service supporting WebSocket upgrades. Use a persistent external MongoDB database, one instance and one simulator. Build from the repository root with npm ci --include=dev && npm run build. Start with npm run serve. Set NODE_ENV=production, a private JWT_SECRET and MONGODB_URI through the hosting provider. The service uses PORT from the environment. Serve HTTPS and allow WSS at /ws on the same host. Check /api/health and the UI in a private browser window. Configure forwarding and authentication rate limits to suit the actual proxy before launch. Do not publish credentials, local test data or .env.
+Run this as a single always-on web service supporting WebSocket upgrades. Use a persistent external MongoDB database, one instance and one simulator. Build from the repository root with npm ci --include=dev && npm run build. Start with npm run serve. Set NODE_ENV=production, a private JWT_SECRET and MONGODB_URI through the hosting provider. Configure a private GROQ_API_KEY or alternative model settings. Verify provider quotas for a continuously running demo and test moderation with the deployed server. The service uses PORT from the environment. Serve HTTPS and allow WSS at /ws on the same host. Check /api/health and the UI in a private browser window. Configure forwarding and authentication rate limits to suit the actual proxy before launch. Do not publish credentials, local test data or .env.
 
 Keep genuine commits and note your own changes in the AI usage log. Do not mark the competition declaration until it accurately reflects your work.
 
@@ -133,5 +158,6 @@ Keep genuine commits and note your own changes in the AI usage log. Do not mark 
 | Day 1 | ChatGPT/Codex generated the initial server, score engine, auth, database integration, preview, tests and documentation from the supplied brief and ran local checks. | Add your actual review, tests, changes and decisions before submitting. |
 | Day 2 | ChatGPT/Codex implemented the React client, shared scoring, WebSocket replay, integration tests and local 50-client check. | Record your review, experiments, edits and deployment results. |
 | Day 3 | ChatGPT/Codex generated prediction logic, chat, configurable moderation, leaderboard, UI and integration tests. The external LLM was mocked. | Document your own code review, modifications, live provider tests and outcomes. |
+| Day 4 | ChatGPT/Codex implemented provider integration, guarded commentary, match questions, innings highlights, winner history, UI and tests. Automated tests use controlled responses. Local Qwen2.5 0.5B Instruct was used separately for real inference checks. | Record your changes, review of the guards, the model actually deployed and its test results. |
 
 Update this log as you work. Only sign the authorship declaration if it accurately reflects your work and the competition rules.

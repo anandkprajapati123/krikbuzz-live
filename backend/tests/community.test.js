@@ -1,3 +1,4 @@
+import {createModel} from '../src/services/llm.js';
 import { test, after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -56,7 +57,7 @@ async function eventOf(type) {
 before(async () => {
   close = await connectDatabase({ temporary: true });
   sim = await createSimulator(() => outcome);
-  server = createApp(sim, key, { moderator, clock: () => time }).listen(0, '127.0.0.1');
+  server = createApp(sim, key, { model: createModel({}), moderator, clock: () => time }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   stop = attachHub(server, sim);
   base = 'http://127.0.0.1:' + server.address().port;

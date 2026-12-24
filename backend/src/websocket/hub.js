@@ -40,6 +40,10 @@ export function attachHub(server, simulator, readHistory = history) {
     const json = JSON.stringify(event);
     for (const peer of peers) {
       if (!peer.community || peer.ws.readyState !== WebSocket.OPEN) continue;
+      if (event.type === 'commentary' && peer.queue && event.seq > peer.sent) {
+        if (peer.updates.length < 512) peer.updates.push(json);
+        continue;
+      }
       if (peer.ws.bufferedAmount > 1024 * 1024) peer.ws.close(1013, 'Reconnect');
       else peer.ws.send(json);
     }
@@ -47,7 +51,7 @@ export function attachHub(server, simulator, readHistory = history) {
   simulator.events.on('message', fanEvent);
 
   async function connect(ws, since, community) {
-    const peer = { ws, community, sent: since, queue: [], alive: true };
+    const peer = { ws, community, sent: since, queue: [], updates: [], alive: true };
     peers.add(peer);
     ws.on('close', () => peers.delete(peer));
     ws.on('error', () => ws.terminate());
@@ -72,6 +76,8 @@ export function attachHub(server, simulator, readHistory = history) {
     // Synchronous drain and switch ensure that live frames never overtake replay.
     for (const message of peer.queue) issue(peer, message.seq, message.json);
     peer.queue = null;
+    if (ws.readyState === WebSocket.OPEN) for (const update of peer.updates) ws.send(update);
+    peer.updates.length = 0;
   }
 
   function upgrade(req, socket, head) {

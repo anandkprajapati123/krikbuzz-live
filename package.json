@@ -1,6 +1,6 @@
 {
   "name": "krikbuzz-live",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "setup": "node backend/scripts/setup.js",
     "start": "node backend/src/server.js",
     "dev": "node --watch backend/src/server.js",
-    "test": "node --test backend/tests/engine.test.js backend/tests/api.test.js backend/tests/live.test.js backend/tests/community.test.js",
+    "test": "node --test backend/tests/engine.test.js backend/tests/api.test.js backend/tests/live.test.js backend/tests/community.test.js backend/tests/ai.test.js",
     "admin": "node backend/scripts/admin.js",
     "smoke": "node backend/scripts/smoke.js",
     "test:engine": "node --test backend/tests/engine.test.js",
@@ -18,7 +18,8 @@
     "prestart": "node backend/scripts/build-if-needed.js",
     "predev": "npm run build",
     "serve": "node backend/src/server.js",
-    "test:live": "node backend/scripts/live-check.js"
+    "test:live": "node backend/scripts/live-check.js",
+    "ai:check": "node backend/scripts/ai-check.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

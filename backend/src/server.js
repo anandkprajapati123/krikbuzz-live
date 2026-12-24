@@ -23,6 +23,7 @@ try {
     stopHub();
     server.close();
     await simulator.stop();
+    await app.locals.insights.flush();
     await disconnect();
   }
   process.once('SIGINT', shutdown);

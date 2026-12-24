@@ -1,0 +1,274 @@
+.ask {
+  padding: 19px 21px;
+  background: linear-gradient(120deg, #fff 40%, #f6f3ff);
+  border-color: #ded8f7;
+}
+.ask .panel-title {
+  padding: 0;
+  min-height: auto;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.ask form {
+  display: flex;
+  align-items: center;
+  padding: 5px 5px 5px 13px;
+  background: white;
+  border: 1px solid #dcd9ef;
+  border-radius: 12px;
+  gap: 6px;
+}
+.ask form:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #674cdd13;
+}
+.ask input {
+  border: none;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  outline: none;
+}
+.ask form button {
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: white;
+}
+.ask form button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.suggestions button {
+  padding: 7px 10px;
+  color: #5334b9;
+  font-size: 12px;
+  background: #efecfc;
+  border-radius: 16px;
+}
+.suggestions button:hover {
+  background: #e5dffc;
+}
+.ask [role='status']:not(:empty) {
+  margin-top: 14px;
+  border-top: 1px solid #e6e0f8;
+  padding-top: 13px;
+  overflow-wrap: anywhere;
+}
+.answer p {
+  margin: 5px 0 10px;
+  font-weight: 620;
+  line-height: 1.55;
+}
+.ask-error {
+  color: #a01a42;
+  font-size: 13px;
+}
+.ai-line {
+  font-size: 10px;
+  color: #5730ba;
+  background: #ede7ff;
+  font-weight: 750;
+  border-radius: 4px;
+  padding: 2px 4px;
+  margin-right: 5px;
+}
+.last-result,
+.history-title,
+.round-toggle,
+.champion,
+.review-title,
+.last-result div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.last-result {
+  margin-top: var(--gap);
+  padding: 11px 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  border-radius: 13px;
+}
+.last-result svg,
+.champion svg,
+.round-toggle svg {
+  color: var(--accent);
+  flex: none;
+}
+.last-result div {
+  flex-wrap: wrap;
+  row-gap: 1px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.last-result span {
+  color: #575570;
+  min-width: 0;
+}
+.last-result button {
+  margin-left: auto;
+  min-height: 32px;
+}
+.history {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 24px;
+}
+.history-title,
+.round-toggle {
+  justify-content: space-between;
+}
+.round-toggle {
+  width: 100%;
+  padding: 18px 23px;
+  text-align: left;
+}
+.round-toggle small {
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  font-weight: 740;
+  margin-bottom: 4px;
+}
+.round-toggle b {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.round-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.champion {
+  background: #f6f4ff;
+  color: #493496;
+  padding: 13px 23px;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.review {
+  padding: 20px 23px;
+}
+.review + .review {
+  border-left: 1px solid var(--stroke);
+}
+.review-title .crest {
+  width: 34px;
+  height: 38px;
+  filter: none;
+}
+.review-title b {
+  font-size: 16px;
+}
+.review-title div:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+.review ol {
+  padding-left: 20px;
+  margin-top: 14px;
+  line-height: 1.6;
+}
+.review li {
+  padding-left: 4px;
+  margin: 6px 0;
+}
+.review li::marker {
+  color: var(--accent);
+  font-weight: bold;
+}
+.current-review {
+  padding: 16px 23px;
+  background: #f6f4ff;
+}
+@media (max-width: 1050px) and (min-width: 781px) {
+  .header-row {
+    gap: 10px;
+  }
+  nav {
+    gap: 14px;
+  }
+  .account span {
+    max-width: 70px;
+  }
+  .actions {
+    gap: 5px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .ask {
+    padding: 16px;
+  }
+  .suggestions button {
+    font-size: 11px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 780px) {
+  .match-grid > .col {
+    display: contents !important;
+  }
+  .match-grid .ask {
+    order: -1;
+  }
+  .match-grid .ask input {
+    font-size: 16px;
+  }
+  .last-result {
+    padding: 10px 14px;
+    gap: 9px;
+  }
+  .last-result div {
+    display: block;
+    font-size: 12px;
+  }
+  .last-result span {
+    display: block;
+  }
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review + .review {
+    border-left: none;
+    border-top: 1px solid var(--stroke);
+  }
+  .review,
+  .round-toggle,
+  .champion,
+  .current-review,
+  .ask {
+    padding: 15px;
+  }
+  .round-toggle b,
+  .review-title b {
+    font-size: 15px;
+  }
+  .review {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  nav button {
+    font-size: 11px;
+    letter-spacing: -0.28px;
+  }
+  .suggestions button {
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+  .last-result > svg {
+    display: none;
+  }
+}

@@ -16,6 +16,7 @@ const ballSchema = new Schema({
   roundId: Number, innings: Number, over: Number, ball: Number,
   batter: String, bowler: String, outcome: String,
   runs: Number, extras: Number, isLegal: Boolean, isWicket: Boolean,
+  commentary: String, commentarySource: {type: String, enum: ['local','llm']},
   timestamp: Date
 }, {versionKey: false});
 ballSchema.index({matchId: 1, seq: 1}, {unique: true});
@@ -49,3 +50,10 @@ const chatSchema = new Schema({
 }, {versionKey:false});
 chatSchema.index({matchId:1,_id:-1});
 export const Chat = model('Chat',chatSchema);
+
+const reviewSchema = new Schema({
+  matchId: String, roundId: Number, innings: Number,
+  highlights: [String], source: {type: String, enum: ['local','llm']}
+}, {versionKey:false});
+reviewSchema.index({matchId:1,roundId:1,innings:1},{unique:true});
+export const InningsReview = model('InningsReview',reviewSchema);
