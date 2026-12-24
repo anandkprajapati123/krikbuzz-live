@@ -1,4 +1,4 @@
-# Krikbuzz Live • Day 4
+# Krikbuzz Live • Day 5
 
 A mobile-first T5 cricket match centre for India AI Open. Delhi Falcons and Mumbai Waves play an automated demo every 2.5 seconds per delivery. A single Node process serves React, REST and plain WebSockets. All scoring runs locally without an external cricket API.
 
@@ -10,11 +10,26 @@ A mobile-first T5 cricket match centre for India AI Open. Delhi Falcons and Mumb
 - Fan zone supports live per-match chat, one prediction per over, automatic scoring, recent picks and a live leaderboard across simulated rounds.
 - **Ask the match** answers from the current round's saved balls and labels the round and sequence. A verified AI line can replace the immediate local commentary without delaying a delivery.
 - **History** keeps the last six completed rounds visible with match results, prediction winners and three highlights per innings. A result strip below the scoreboard links to the most recent final.
-- The provider is configurable. With no model, deterministic match answers, commentary, highlights and a limited word filter work locally. The AI requirements need a configured, tested model. Groq credentials, hosted checks, final accessibility review and deployment are still pending. This version runs as one server. Redis, offline mode, push and voice input are outside this build.
+- A service worker loads the app offline after an online visit. A read-only scorecard shows the latest recorded time and sequence. The microphone button lets fans dictate and review a question in compatible browsers. Opt-in wicket alerts use Web Push with separate server configuration.
+- Groq uses openai/gpt-oss-20b by default. Without a provider, deterministic match answers, commentary, highlights and a limited word filter work locally. Hosted checks and real-device microphone and push checks are pending. This build runs one match server, without Redis.
 
-## Upgrading from Day 3
+## Upgrading from Day 4
 
-Apply Day-4.patch once in your original 0.3.0 repository as described in START-HERE.txt. Keep your existing .env and .data. There are no new dependencies. Edit .env as described below and run npm test, npm run ai:check and npm start from the root. Skip ai:check only when intentionally testing local fallback mode. The prestart script builds React. There is no separate frontend install or second server. Stop and restart after editing .env or React.
+Use the Day 5 patch on version 0.4.0 with the Groq fix already applied. Keep the existing .env and database. Run npm ci to install the locked Web Push dependency, then npm test and npm start from the repository root. Web Push is optional. No new AI key is required. See [deployment checks](DEPLOYMENT.md) for private configuration, hosted tests and final verification.
+
+## Day 5 browser checks
+
+1. Start the server, open the match and wait for several deliveries. In browser developer tools set Network to Offline. Reload the page normally. The last saved scorecard should remain visible with the delivery time and sequence. Restore networking and wait for Live. The browser can offer installation through its own menu or the Install Krikbuzz Live button.
+2. Open Ask the match. Tap the microphone and say “Who is the top scorer?” in English. Check or edit the transcript and press the arrow to submit. The app does not record or store audio. Browser speech recognition may rely on an external service. Typed input remains available after a denial or unsupported voice request.
+3. To opt into wicket alerts, stop the server and run the following once using your real contact email. The setup script adds only the three VAPID settings to the existing private .env. It refuses to overwrite previously configured keys.
+
+~~~sh
+npm run push:setup -- mailto:your-contact@example.com
+npm start
+~~~
+
+4. Open the app on localhost or HTTPS in a browser supporting PushManager. Sign in, tap the bell and choose Turn on alerts. Allow notifications. When a wicket falls, check for the correct dismissed player. Turn alerts off from the bell after testing. The match repeats continuously. Alerts persist after logout, with one active browser per user. Only supported Apple, Mozilla, Google and Windows push endpoints are accepted. The bell is hidden when Web Push is unavailable or unconfigured.
+5. Voice and push unit or browser simulations do not prove real-device notification delivery or speech recognition. Verify these on the final URL before claiming them on the submission form.
 
 ## First run on Windows
 
@@ -114,6 +129,8 @@ npm start
 | GET | /api/matches/demo/chat | Latest 50 messages in chronological order and the moderation mode |
 | POST | /api/matches/demo/ask | JSON {"question":"Who is the top scorer?"} returns {"answer":"..."}. Up to 240 characters, 20 requests per minute per IP. Response headers X-Match-Round, X-Match-Seq and X-Answer-Source identify the snapshot and source |
 | GET | /api/matches/demo/history | Last six completed rounds, current first innings once completed and AI provider status without credentials |
+| GET | /api/matches/demo/alerts | Public push key, or null when disabled |
+| POST | /api/matches/demo/alerts | Bearer token, JSON action (enable, disable or status) and subscription for this browser |
 | POST | /api/matches/demo/simulate | Authorization header with Bearer followed by a space and the admin token. Adds one delivery |
 | WS | /ws?matchId=demo&since=12 | Plain WebSocket. Every ball after 12 in order, then live events. |
 
@@ -152,6 +169,8 @@ Run this as a single always-on web service supporting WebSocket upgrades. Use a 
 Keep genuine commits and note your own changes in the AI usage log. Do not mark the competition declaration until it accurately reflects your work.
 
 ## AI usage log
+
+Day 5 assistance included offline scoring, microphone input, opt-in Web Push, deployment scripts, documentation and local tests generated with ChatGPT/Codex. Browser tests simulated recognition and push enrollment. Server tests prepared an encrypted notification locally without contacting a push provider. Record the actual hosted and device tests below after running them.
 
 | Stage | Assistance | Personal work to record |
 | --- | --- | --- |

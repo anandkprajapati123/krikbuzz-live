@@ -57,3 +57,11 @@ const reviewSchema = new Schema({
 }, {versionKey:false});
 reviewSchema.index({matchId:1,roundId:1,innings:1},{unique:true});
 export const InningsReview = model('InningsReview',reviewSchema);
+
+// One opt-in browser per account. No subscription details appear in public match APIs.
+const alertSchema = new Schema({
+  userId:{type:Schema.Types.ObjectId,ref:'User',required:true,unique:true},
+  endpoint:{type:String,required:true,unique:true},
+  keys:{auth:String,p256dh:String}
+},{versionKey:false});
+export const WicketAlert = model('WicketAlert',alertSchema);

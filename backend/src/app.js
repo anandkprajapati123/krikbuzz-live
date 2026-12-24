@@ -1,3 +1,4 @@
+import {mountAlerts, pushConfig} from './services/push.js';
 import {mountInsights} from './insights.js';
 import {createModel} from './services/llm.js';
 import {createModerator} from './services/moderation.js';
@@ -10,6 +11,9 @@ import {Ball} from './models/index.js';
 export function createApp(simulator, secret, options) {
   if (!secret || secret.length < 32) throw new Error('Run npm run setup or set a strong JWT_SECRET in .env.');
   const app = express();
+  const hops=process.env.TRUST_PROXY_HOPS || '0';
+  if (!/^[0-9]$/.test(hops)) throw Error('TRUST_PROXY_HOPS must be a digit from 0 to 9.');
+  if (Number(hops)) app.set('trust proxy',Number(hops));
   const {router, requireUser, requireAdmin} = auth(secret);
   app.disable('x-powered-by');
   app.use(express.json({limit: '16kb'}));
@@ -18,7 +22,7 @@ export function createApp(simulator, secret, options) {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.get('/api/health', (req, res) => res.json({status: 'ok'}));
+  app.get('/api/health', (req, res) => res.set('X-Match-Time',String(Date.now())).json({status: 'ok'}));
   app.use('/api/auth', router);
   app.get('/api/matches', (req, res) => res.json({matches: [simulator.snapshot()]}));
   app.param('id', (req, res, next, id) => {
@@ -28,6 +32,8 @@ export function createApp(simulator, secret, options) {
   const model = options?.model ?? createModel();
   mountCommunity(app,simulator,requireUser,{moderator:createModerator(process.env,fetch,model), ...options});
   app.locals.insights = mountInsights(app,simulator,model);
+  app.locals.alerts = mountAlerts(app, simulator, requireUser,
+    options?.pushConfig ?? pushConfig(process.env), options?.sendPush);
   app.get('/api/matches/:id/balls', async (req, res) => {
     const since = req.query.since ?? '0';
     if (typeof since !== 'string' || !/^\d+$/.test(since) || !Number.isSafeInteger(Number(since))) {

@@ -23,14 +23,17 @@ try {
     stopHub();
     server.close();
     await simulator.stop();
-    await app.locals.insights.flush();
+    await Promise.all([app.locals.insights.flush(), app.locals.alerts.flush()]);
     await disconnect();
   }
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 } catch (error) {
   if (disconnect) await disconnect();
-  console.error('Startup failed:', error.name, error.code || '',
+  if (error.code === 'EADDRINUSE' && error.syscall === 'listen') {
+    console.error('Database connected, but port ' + PORT + ' is already in use.');
+    console.error('Stop any previous Krikbuzz process before restarting. Use one match simulator per database.');
+  } else console.error('Startup failed:', error.name, error.code || '',
     error.message.replace(/mongodb(\+srv)?:\/\/\S+/gi, '[private database URL]'));
   process.exitCode = 1;
 }

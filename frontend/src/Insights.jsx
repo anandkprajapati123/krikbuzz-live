@@ -1,3 +1,4 @@
+import { Dictate } from './Extras.jsx';
 import React, { useEffect, useState } from 'react';
 import { Sparkles, ArrowUp, ArrowRight, Trophy, Medal, ChevronDown, History } from 'lucide-react';
 import { api } from './useMatch.js';
@@ -31,6 +32,8 @@ export function useHistory(match, version) {
 
 export function Ask({ offline, ai, match }) {
   const [text, setText] = useState('');
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const suggestions = [
@@ -41,7 +44,8 @@ export function Ask({ offline, ai, match }) {
       : ['Run rate', 'What is the current run rate?'],
   ];
   async function ask(question) {
-    if (!question || busy || offline) return;
+    if (!question || busy || offline || listening) return;
+    setVoiceNote('');
     setBusy(true);
     setText(question);
     setResult(null);
@@ -89,16 +93,32 @@ export function Ask({ offline, ai, match }) {
           value={text}
           placeholder="Ask about this round…"
           aria-label="Ask about this round"
-          readOnly={busy}
-          onChange={(e) => setText(e.target.value)}
+          readOnly={busy || listening}
+          onChange={(e) => {
+            setText(e.target.value);
+            setVoiceNote('');
+          }}
         />
-        <button disabled={busy || offline || !text.trim()} aria-label="Ask question">
+        <Dictate
+          busy={busy}
+          offline={offline}
+          active={listening}
+          setActive={setListening}
+          onText={setText}
+          onNote={setVoiceNote}
+        />
+        <button disabled={busy || listening || offline || !text.trim()} aria-label="Ask question">
           <ArrowUp size={20} />
         </button>
       </form>
+      {voiceNote && (
+        <small className="voice-note" aria-live="polite">
+          {voiceNote}
+        </small>
+      )}
       <div className="suggestions">
         {suggestions.map(([label, q]) => (
-          <button key={label} disabled={offline || busy} onClick={() => ask(q)}>
+          <button key={label} disabled={offline || busy || listening} onClick={() => ask(q)}>
             {label}
           </button>
         ))}

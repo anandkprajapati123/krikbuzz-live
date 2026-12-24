@@ -1,3 +1,4 @@
+import { saveScore, savedScore } from './offline.js';
 import { useEffect, useRef, useState } from 'react';
 import { initialState, deliver, scoreboard } from '../../backend/src/services/scoreEngine.js';
 
@@ -19,8 +20,8 @@ export async function api(route, { body, token, signal } = {}) {
 export function useMatch(onCommunity) {
   const handle = useRef(onCommunity);
   handle.current = onCommunity;
-  const [match, setMatch] = useState(null);
-  const [connection, setConnection] = useState('Connecting');
+  const [match, setMatch] = useState(() => (navigator.onLine ? null : savedScore()));
+  const [connection, setConnection] = useState(navigator.onLine ? 'Connecting' : 'Offline');
   const tryNow = useRef(null);
 
   useEffect(() => {
@@ -31,10 +32,13 @@ export function useMatch(onCommunity) {
       watch,
       failures = 0;
     const controller = new AbortController();
+    let savedSeq;
     let state,
       balls = [];
     function publish() {
-      setMatch({ ...scoreboard(state), balls });
+      const current = { ...scoreboard(state), balls };
+      setMatch(current);
+      if (current.seq !== savedSeq && saveScore(current)) savedSeq = current.seq;
     }
     function apply(ball) {
       if (ball.seq <= state.seq) return;
@@ -49,6 +53,7 @@ export function useMatch(onCommunity) {
       clearTimeout(watch);
       clearTimeout(retry);
       setConnection(navigator.onLine ? 'Reconnecting' : 'Offline');
+      if (!state) setMatch((previous) => previous ?? savedScore());
       if (!navigator.onLine) return;
       retry = setTimeout(connect, Math.min(500 * 2 ** failures++, 8000) + Math.random() * 200);
     }
@@ -121,6 +126,7 @@ export function useMatch(onCommunity) {
       }
     }
     function offline() {
+      if (!state) setMatch((previous) => previous ?? savedScore());
       clearTimeout(retry);
       setConnection('Offline');
       socket?.close();
@@ -134,7 +140,7 @@ export function useMatch(onCommunity) {
     tryNow.current = online;
     window.addEventListener('offline', offline);
     window.addEventListener('online', online);
-    connect();
+    if (navigator.onLine) connect();
     return () => {
       stopped = true;
       controller.abort();

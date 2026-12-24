@@ -68,7 +68,7 @@ export async function createSimulator(choose = randomOutcome) {
     snapshot: () => scoreboard(current),
     start() {
       if (!timer) timer = setInterval(() => tick().catch(error =>
-        console.error('Simulator tick failed:', error.name)), 10000);
+        console.error('Simulator tick failed:', error.name)), 2500);
     },
     async stop() {
       clearInterval(timer);

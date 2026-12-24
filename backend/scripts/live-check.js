@@ -2,11 +2,36 @@ import { WebSocket } from 'ws';
 import { once } from 'node:events';
 import { strict as assert } from 'node:assert';
 import { setTimeout as pause } from 'node:timers/promises';
-import dotenv from 'dotenv';
-dotenv.config({ quiet: true });
-const base = 'http://127.0.0.1:' + (process.env.PORT || 5000);
-const endpoint = base.replace('http:', 'ws:') + '/ws?matchId=demo&since=';
-const latest = async () => (await (await fetch(base + '/api/matches')).json()).matches[0].seq;
+import { testOrigin } from './test-origin.js';
+const base = testOrigin();
+const endpoint = base.replace(/^http/, 'ws') + '/ws?matchId=demo&since=';
+const latest = async () => {
+  const r = await fetch(base + '/api/matches', { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw Error('Match API returned HTTP ' + r.status);
+  return (await r.json()).matches[0].seq;
+};
+// Estimate clock offset on a remote host. The fastest round trip gives the tightest bound.
+async function estimateOffset() {
+  if (!process.argv[2]) return 0;
+  let best = Infinity,
+    offset = 0;
+  for (let i = 0; i < 4; i++) {
+    const start = Date.now();
+    const response = await fetch(base + '/api/health', { signal: AbortSignal.timeout(12000) });
+    const end = Date.now();
+    const time = Number(response.headers.get('X-Match-Time'));
+    if (!response.ok || !time)
+      throw Error('Expected the Day 5 health endpoint at the supplied origin.');
+    await response.json();
+    if (end - start < best) {
+      best = end - start;
+      offset = time - (start + end) / 2;
+    }
+  }
+  console.log('Estimated remote latency. Fastest health round trip', best, 'ms.');
+  return offset;
+}
+const offset = await estimateOffset();
 const sockets = [];
 const errors = [];
 async function fan(since) {
@@ -21,7 +46,7 @@ async function fan(since) {
     if (b.type !== 'ball') return;
     if (b.seq !== last + 1) errors.push('Out of order at ' + b.seq);
     last = b.seq;
-    events.set(last, now - Date.parse(b.timestamp));
+    events.set(last, now + offset - Date.parse(b.timestamp));
   });
   await once(ws, 'open');
   return { ws, events };
@@ -56,7 +81,7 @@ try {
   assert.deepEqual([...resumed.events.keys()].slice(0, 3), [start + 5, start + 6, start + 7]);
   assert.deepEqual(errors, []);
   console.log(
-    'PASS: 200 local deliveries, worst',
+    'PASS: 200 deliveries, worst',
     Math.max(...samples),
     'ms. Ordered reconnect replay passed.'
   );

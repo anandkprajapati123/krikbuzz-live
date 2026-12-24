@@ -1,4 +1,4 @@
-# Day 4 architecture
+# Day 5 architecture
 
 ~~~mermaid
 flowchart TD
@@ -102,3 +102,15 @@ One process owns the match. Additional instances would require one authoritative
 ## Local verification
 
 The test suite covers auth, roles, overs, free hits, chase and result handling, persistence, 10,000 scoring transitions, invalid WS upgrades, reconnect and 50 clients. A controlled test pauses database replay mid-stream so that two new deliveries arrive during it. The separate test:live command exercises the actual simulator at normal speed. The AI suite also holds a model response open during a delivery, verifies stored commentary and exercises refusals, tie scoring, legacy rounds and invalid highlights. Run npm run ai:check separately with the intended provider. Local results do not establish hosted latency. Repeat the 50-client test against the final deployment before submission.
+
+## Offline scorecard, voice and alerts
+
+The Vite build generates a content-versioned service worker. It stores the public shell, hashed scripts, CSS, bundled fonts, icons and manifest. API requests bypass that cache. The match hook writes only round number, first sequence, outcomes and timestamps for the current round to localStorage. A cold offline reload replays those public inputs with the shared score engine. Incomplete or corrupt records are discarded. Login state, chat messages, questions and predictions are excluded. Clearing site data removes this local copy. A warm reconnect resumes at the live cursor. On a full reload the browser fetches the current round again.
+
+The microphone control starts recognition only after a click. A final transcript populates the normal input for review. Submission uses the existing guarded ask endpoint. Browser speech support and permission are required. The application never uploads a microphone recording to the match server.
+
+WicketAlert stores a unique user ID, endpoint and browser notification keys. The browser opts in through the Push API. Authenticated subscription writes validate a fixed list of HTTPS push destinations. The server sends no other user's details in the wicket payload. One browser is supported per account. The VAPID private key is held only in server settings.
+
+Saved wickets enter a separate background queue after commit. Up to eight endpoints are processed at a time and the queue accepts at most four pending wicket jobs. A provider response of 404 or 410 removes the expired endpoint. Notices expire after 45 seconds. The score stream never waits for delivery. Under overload, after a crash or on a transient provider error a notification can be missed. The MongoDB delivery journal remains the source of truth.
+
+For a hosted latency check, the test estimates clock skew from the shortest of four round trips using the X-Match-Time response header on /api/health. The response body still matches the required contract. This estimates one-way delay and depends on network symmetry. Use the same server for the health API and socket stream.

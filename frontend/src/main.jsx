@@ -12,9 +12,21 @@ import './community.css';
 
 import { Ask, Results, LastResult, useHistory } from './Insights.jsx';
 
+import { registerOffline } from './offline.js';
+import { WicketAlerts, Install } from './Extras.jsx';
+
+registerOffline();
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  window.krikbuzzInstall = event;
+});
+window.addEventListener('appinstalled', () => {
+  window.krikbuzzInstall = null;
+});
+
 const tabs = ['Overview', 'Scorecard', 'Ball by ball', 'Fan zone', 'History'];
 
-function Account({ dialog, session, setSession }) {
+function Account({ dialog, session, setSession, offline }) {
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -52,7 +64,11 @@ function Account({ dialog, session, setSession }) {
   }
   return (
     <>
-      <button className="account" onClick={() => dialog.current.showModal()}>
+      <button
+        className="account"
+        disabled={offline && !session}
+        onClick={() => dialog.current.showModal()}
+      >
         <UserRound size={16} />
         <span>{session ? session.user.name : 'Sign in'}</span>
       </button>
@@ -188,6 +204,9 @@ function App() {
     window.scrollTo(0, 0);
   }
   const offline = ['Offline', 'Reconnecting'].includes(connection);
+  const wasSaved = offline && match;
+  const last = match?.balls.at(-1);
+  const savedAt = last ? new Date(last.timestamp) : null;
   return (
     <>
       <header>
@@ -197,7 +216,8 @@ function App() {
             {tabs.map((name) => (
               <button
                 key={name}
-                aria-current={name === tab ? 'page' : undefined}
+                disabled={!!wasSaved && name !== tabs[1]}
+                aria-current={name === (wasSaved ? tabs[1] : tab) ? 'page' : undefined}
                 onClick={() => navigate(name)}
               >
                 {name}
@@ -205,18 +225,38 @@ function App() {
             ))}
           </nav>
           <div className="actions">
+            <WicketAlerts token={session?.token} signIn={signIn} offline={offline} />
             <Sound match={match} />
-            <Account dialog={dialog} session={session} setSession={setSession} />
+            <Account offline={offline} dialog={dialog} session={session} setSession={setSession} />
           </div>
         </div>
       </header>
       <main className="frame">
         {offline && (
-          <div className="notice" role="status">
+          <div className="notice saved-note" role="status">
             <WifiOff size={18} />
-            {match
-              ? 'Connection lost. Showing the last saved score.'
-              : 'Match unavailable. Reconnecting…'}
+            {match ? (
+              <span>
+                Offline scorecard{' '}
+                {savedAt && (
+                  <>
+                    · Saved{' '}
+                    <time dateTime={savedAt.toISOString()}>
+                      {savedAt.toLocaleString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })}
+                    </time>{' '}
+                    · #{last.seq}
+                  </>
+                )}
+              </span>
+            ) : (
+              'Match unavailable. Reconnecting…'
+            )}
             <button onClick={retry}>
               <RefreshCw size={15} /> Retry
             </button>
@@ -230,61 +270,70 @@ function App() {
           <>
             <h1 className="sr">Krikbuzz Live cricket match centre</h1>
             <Hero match={match} connection={connection} />
-            {fan.problem && (
-              <div className="notice">
-                {fan.problem}
-                <button onClick={fan.reload}>Retry</button>
-              </div>
-            )}
-            {tab !== tabs[4] && (
-              <LastResult round={history.data?.rounds[0]} open={() => navigate(tabs[4])} />
-            )}
-            {tab === tabs[4] ? (
-              <Results history={history} />
-            ) : tab === tabs[3] ? (
-              <div className="grid fan-grid">
-                <div className="col">
-                  <Chat key={session?.user.id} fan={fan} signIn={signIn} offline={offline} />
-                  <MyPicks fan={fan} signIn={signIn} />
-                </div>
-                <aside className="col">
-                  <Predict match={match} fan={fan} signIn={signIn} offline={offline} />
-                  <Board fan={fan} />
-                </aside>
+            {wasSaved ? (
+              <div className="col scorecard-offline">
+                <Scorecard match={match} />
               </div>
             ) : (
-              <div className="grid match-grid">
-                <div className="col">
-                  {tab === tabs[0] && <Current match={match} navigate={navigate} />}
-                  {tab === tabs[0] && (
-                    <Predict
-                      match={match}
-                      fan={fan}
-                      signIn={signIn}
-                      offline={offline}
-                      goChat={() => navigate(tabs[3])}
-                    />
-                  )}
-                  {tab === tabs[1] ? (
-                    <Scorecard match={match} />
-                  ) : (
-                    <Feed
-                      key={tab + match.roundId}
-                      full={tab === tabs[2]}
-                      match={match}
-                      navigate={navigate}
-                    />
-                  )}
-                </div>
-                <aside className="col">
-                  <Ask offline={offline} ai={history.data?.ai} match={match} />
-                  <Graph match={match} />
-                  {tab === tabs[0] && <Board fan={fan} />}
-                  <Info match={match} />
-                </aside>
-              </div>
+              <>
+                {fan.problem && (
+                  <div className="notice">
+                    {fan.problem}
+                    <button onClick={fan.reload}>Retry</button>
+                  </div>
+                )}
+                {tab !== tabs[4] && (
+                  <LastResult round={history.data?.rounds[0]} open={() => navigate(tabs[4])} />
+                )}
+                {tab === tabs[4] ? (
+                  <Results history={history} />
+                ) : tab === tabs[3] ? (
+                  <div className="grid fan-grid">
+                    <div className="col">
+                      <Chat key={session?.user.id} fan={fan} signIn={signIn} offline={offline} />
+                      <MyPicks fan={fan} signIn={signIn} />
+                    </div>
+                    <aside className="col">
+                      <Predict match={match} fan={fan} signIn={signIn} offline={offline} />
+                      <Board fan={fan} />
+                    </aside>
+                  </div>
+                ) : (
+                  <div className="grid match-grid">
+                    <div className="col">
+                      {tab === tabs[0] && <Current match={match} navigate={navigate} />}
+                      {tab === tabs[0] && (
+                        <Predict
+                          match={match}
+                          fan={fan}
+                          signIn={signIn}
+                          offline={offline}
+                          goChat={() => navigate(tabs[3])}
+                        />
+                      )}
+                      {tab === tabs[1] ? (
+                        <Scorecard match={match} />
+                      ) : (
+                        <Feed
+                          key={tab + match.roundId}
+                          full={tab === tabs[2]}
+                          match={match}
+                          navigate={navigate}
+                        />
+                      )}
+                    </div>
+                    <aside className="col">
+                      <Ask offline={offline} ai={history.data?.ai} match={match} />
+                      <Graph match={match} />
+                      {tab === tabs[0] && <Board fan={fan} />}
+                      <Info match={match} />
+                    </aside>
+                  </div>
+                )}
+              </>
             )}
             <footer>
+              <Install />
               Simulated cricket · Five overs per innings · Match play restarts automatically
             </footer>
           </>

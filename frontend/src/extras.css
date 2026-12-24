@@ -1,0 +1,105 @@
+.ask form .dictate {
+  color: var(--accent);
+  background: var(--soft);
+  flex: none;
+}
+.ask form .dictate[aria-pressed='true'] {
+  color: #ba1d45;
+  background: #fff0f4;
+}
+.ask form button {
+  flex: none;
+}
+.voice-note {
+  padding-top: 10px;
+  color: #493496;
+}
+.install {
+  display: flex;
+  margin: 0 auto 12px;
+  min-height: 36px;
+}
+.alerts-modal p {
+  font-size: 14px;
+  margin: 16px 0;
+  color: #595872;
+}
+.alerts-modal .primary {
+  width: 100%;
+}
+.alerts-modal small:not(:empty) {
+  margin-top: 12px;
+}
+.saved-note {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.saved-note svg {
+  flex: none;
+}
+.saved-note time {
+  font-weight: 700;
+}
+.scorecard-offline {
+  max-width: 760px;
+  margin: var(--gap) auto 0;
+}
+@media (max-width: 1000px) and (min-width: 781px) {
+  .actions {
+    gap: 2px;
+  }
+  .actions .icon {
+    width: 31px;
+  }
+  nav {
+    gap: 11px;
+  }
+  .header-row {
+    gap: 6px;
+  }
+  .account span {
+    max-width: 66px;
+  }
+}
+@media (max-width: 420px) {
+  .actions {
+    gap: 2px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .actions .icon {
+    width: 32px;
+  }
+  .header-row .account {
+    padding-inline: 9px;
+  }
+  .header-row .account span {
+    max-width: 57px;
+  }
+  .ask form input {
+    font-size: 16px;
+  }
+  .saved-note {
+    padding: 10px;
+    gap: 7px;
+  }
+}
+@media (max-width: 355px) {
+  .header-row .account span {
+    max-width: 46px;
+  }
+  .header-row .account {
+    gap: 4px;
+  }
+  .actions .icon {
+    width: 29px;
+  }
+  .brand svg {
+    width: 26px;
+    margin-right: 3px;
+  }
+  .brand {
+    font-size: 17px;
+  }
+}
