@@ -371,3 +371,122 @@ test('invalid highlights do not consume another provider call on every innings',
   }
   assert.equal(calls, 1);
 });
+
+const backupConfig = {
+  GROQ_API_KEY: 'fake-test-key',
+  GROQ_MODEL: 'openai/gpt-oss-20b',
+  GROQ_FALLBACK_MODEL: 'openai/gpt-oss-120b',
+};
+const reply = (content) => Response.json({ choices: [{ message: { content } }] });
+
+test('Groq fallback respects retry-after and switches back to the primary automatically', async () => {
+  const calls = [];
+  let time = 1000;
+  const model = createModel(
+    backupConfig,
+    async (url, opts) => {
+      assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions');
+      const body = JSON.parse(opts.body);
+      assert.equal(body.reasoning_effort, 'low');
+      calls.push({ model: body.model, signal: opts.signal });
+      if (calls.length === 1)
+        return new Response('', { status: 429, headers: { 'retry-after': '7200' } });
+      return reply('TOP');
+    },
+    () => time
+  );
+  const ask = () => model.complete('classify', 'Top scorer?');
+  assert.equal(await ask(), 'TOP');
+  assert.equal(model.status().route, 'fallback');
+  assert.equal(calls[0].signal, calls[1].signal);
+  time += 7199999;
+  assert.equal(await ask(), 'TOP');
+  time++;
+  assert.equal(await ask(), 'TOP');
+  assert.equal(model.status().route, 'primary');
+  assert.deepEqual(
+    calls.map((x) => x.model),
+    [
+      backupConfig.GROQ_MODEL,
+      backupConfig.GROQ_FALLBACK_MODEL,
+      backupConfig.GROQ_FALLBACK_MODEL,
+      backupConfig.GROQ_MODEL,
+    ]
+  );
+});
+
+test('no retry on either invalid credentials or a model refusal', async () => {
+  for (const status of [401, 403, 404, 500]) {
+    let calls = 0;
+    const model = createModel(backupConfig, async () => {
+      calls++;
+      return new Response('', { status });
+    });
+    await assert.rejects(model.complete('test', 'hello'));
+    await assert.rejects(model.complete('test', 'hello'));
+    assert.equal(calls, 1);
+  }
+  let calls = 0;
+  const model = createModel(backupConfig, async () => {
+    calls++;
+    return reply('BLOCK');
+  });
+  assert.equal(await model.complete('moderate', 'hello'), 'BLOCK');
+  assert.equal(calls, 1);
+});
+
+test('two throttled models cool down independently and moderation stays closed', async () => {
+  const { createModerator } = await import('../src/services/moderation.js');
+  let calls = 0;
+  const model = createModel(backupConfig, async () => {
+    calls++;
+    return Response.json(
+      { error: { message: 'fake-test-key', code: 'rate_limit_exceeded' } },
+      { status: 429 }
+    );
+  });
+  const moderator = createModerator(backupConfig, fetch, model);
+  await assert.rejects(moderator.allow('Great batting today!'), /429/);
+  await assert.rejects(moderator.allow('Four!'), /paused/);
+  assert.equal(calls, 2);
+  assert.doesNotMatch(JSON.stringify(model.status()), /fake-test-key/);
+  const answer = await askMatch(model, 'What is the score?', play('4'));
+  assert.equal(answer.source, 'local');
+  assert.match(answer.answer, /4\/0/);
+  assert.equal(calls, 2);
+});
+
+test('a backup cannot supply an unverified stat or override local abuse checks', async () => {
+  const { createModerator } = await import('../src/services/moderation.js');
+  let calls = 0;
+  const model = createModel(backupConfig, async () => {
+    if (++calls === 1) return new Response('', { status: 429 });
+    return reply('The score is 9999.');
+  });
+  const result = await askMatch(model, 'What is the score?', play('6'));
+  assert.equal(result.source, 'local');
+  assert.match(result.answer, /6\/0/);
+  assert.doesNotMatch(result.answer, /9999/);
+  assert.equal(await createModerator(backupConfig, fetch, model).allow('idiot'), false);
+  assert.equal(calls, 2);
+});
+
+test('no accidental fallback for a duplicate ID or a different provider', async () => {
+  for (const config of [
+    { ...backupConfig, GROQ_FALLBACK_MODEL: backupConfig.GROQ_MODEL },
+    {
+      ...backupConfig,
+      GROQ_API_KEY: '',
+      CHAT_LLM_URL: 'https://example.invalid',
+      CHAT_LLM_MODEL: 'demo',
+    },
+  ]) {
+    let calls = 0;
+    const model = createModel(config, async () => {
+      calls++;
+      return new Response('', { status: 429 });
+    });
+    await assert.rejects(model.complete('test', 'q'), /429/);
+    assert.equal(calls, 1);
+  }
+});

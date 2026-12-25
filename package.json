@@ -19,6 +19,7 @@
     "predev": "npm run build",
     "serve": "node backend/src/server.js",
     "test:live": "node backend/scripts/live-check.js",
+    "ai:probe": "node backend/scripts/ai-probe.js",
     "ai:check": "node backend/scripts/ai-check.js",
     "push:setup": "node backend/scripts/push-setup.js",
     "check:deploy": "node backend/scripts/check-deploy.js"

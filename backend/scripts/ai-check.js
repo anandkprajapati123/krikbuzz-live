@@ -53,7 +53,8 @@ if (!model.enabled) {
     } catch {
       /* Never print raw provider errors, input or secrets. */
     }
-    console.log((ok ? 'PASS ' : 'FAIL ') + name);
+    const route = model.status().route;
+    console.log((ok ? 'PASS ' : 'FAIL ') + name + (route ? ' (' + route + ')' : ''));
     if (!ok) {
       process.exitCode = 1;
       if (model.status().last !== 'connected') break;

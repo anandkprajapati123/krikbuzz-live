@@ -90,6 +90,12 @@ Open two tabs and compare the sequence under Innings stats. In one tab select Of
 3. Open another tab. A message sent from the first tab appears in the second without a refresh. Inspect the leaderboard after scoring. New users appear after their first scored over.
 4. The Fan zone shows the most recent 50 messages and your last 15 predictions. Each account gets five nonempty, valid-length chat attempts in a rolling ten-second window, including messages that are rejected after moderation. A sixth attempt returns HTTP 429. A blocked message returns HTTP 422 and is never saved or broadcast.
 
+## Optional Groq fallback for rate limits
+
+With a private GROQ_API_KEY in the local .env, run `npm run ai:probe` once. This sends one synthetic friendly chat example directly to openai/gpt-oss-120b. It prints the HTTP status and available quota headers. It does not start the simulator. A passing result confirms that one request succeeded. It cannot guarantee a separate daily quota or continued access.
+
+If the probe passes and the account has capacity, keep `GROQ_MODEL=openai/gpt-oss-20b` and optionally set `GROQ_FALLBACK_MODEL=openai/gpt-oss-120b` on the server. Leave this variable unset to disable fallback. Both models use the same Groq account and can consume its quota. Do not share keys. Avoid restarting a running demo unnecessarily because in-memory caches reset.
+
 ## Enable AI and verify the connection
 
 1. Create a key at [Groq Console](https://console.groq.com/keys). Add the line below to your existing **root .env** file. Replace the placeholder. Keep JWT_SECRET and the rest of your settings. Only the Node server reads these settings. Keep the real key out of .env.example, frontend code, screenshots, commits and chat.
@@ -192,6 +198,8 @@ Run this as a single always-on web service supporting WebSocket upgrades. Use a 
 Keep genuine commits and note your own changes in the AI usage log. Do not mark the competition declaration until it accurately reflects your work.
 
 ## AI usage log
+
+Codex prepared the optional 429 fallback, the one-request probe and automated tests with simulated provider replies. Verify model access and the hosted deployment independently.
 
 On 25 December, Codex ran hosted checks, diagnosed provider rate limiting and prepared a change to reuse question labels and highlight categories. The patched local build and 40 tests passed with controlled AI responses. Recheck the deployed version and provider quota after release.
 
