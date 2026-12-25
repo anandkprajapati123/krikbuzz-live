@@ -11,7 +11,30 @@ A mobile-first T5 cricket match centre for India AI Open. Delhi Falcons and Mumb
 - **Ask the match** answers from the current round's saved balls and labels the round and sequence. A verified AI line can replace the immediate local commentary without delaying a delivery.
 - **History** keeps the last six completed rounds visible with match results, prediction winners and three highlights per innings. A result strip below the scoreboard links to the most recent final.
 - A service worker loads the app offline after an online visit. A read-only scorecard shows the latest recorded time and sequence. The microphone button lets fans dictate and review a question in compatible browsers. Opt-in wicket alerts use Web Push with separate server configuration.
-- Groq uses openai/gpt-oss-20b by default. Without a provider, deterministic match answers, commentary, highlights and a limited word filter work locally. Hosted checks and real-device microphone and push checks are pending. This build runs one match server, without Redis.
+- Groq uses openai/gpt-oss-20b by default. Without a provider, deterministic match answers, commentary, highlights and a limited word filter work locally. See the hosted checks below. Real-device microphone and push checks are pending. This build runs one match server, without Redis.
+
+## Hosted checks on 25 December 2026 (IST)
+
+[Open the match centre](https://krikbuzz-live-j959.onrender.com) · [Health](https://krikbuzz-live-j959.onrender.com/api/health)
+
+Codex ran these checks against the deployed Day 5 app **before** the quota changes. The simulator reported deliveries 1313 and 1314 exactly 2,500 ms apart. At seq 1347 the recorded deliveries agreed with runs, wickets, legal balls, overs and run rate.
+
+| Check | Result of this run |
+| --- | --- |
+| HTTP | Home, health, matches, leaderboard, service worker and manifest returned 200. |
+| Live WebSockets | 50 clients received all four balls (1338–1341). Estimated maxima were 231, 234, 228 and 228 ms respectively. |
+| Reconnect | The disconnected client received both missed balls in order before the next live one. |
+| Ask the match | The local answer at seq 1363 matched the replay (K. Iyer, 34 runs). A future prediction was refused. |
+| Provider | Groq reported a 429 rate limit. Recent reviews used local highlights. Cached commentary does not establish current provider availability. |
+
+The WebSocket client used the test environment's outbound proxy. The script estimates clock offset from the fastest health request (198 ms round trip here). Timing measures delivery through receipt of the message, excluding browser rendering. This sample does not guarantee future latency or uptime. Verify authenticated chat and predictions separately.
+
+Repeat after deploying a change, with the local simulator stopped if it shares the same database.
+
+~~~sh
+npm run smoke -- https://krikbuzz-live-j959.onrender.com
+npm run test:live -- https://krikbuzz-live-j959.onrender.com
+~~~
 
 ## Upgrading from Day 4
 
@@ -169,6 +192,8 @@ Run this as a single always-on web service supporting WebSocket upgrades. Use a 
 Keep genuine commits and note your own changes in the AI usage log. Do not mark the competition declaration until it accurately reflects your work.
 
 ## AI usage log
+
+On 25 December, Codex ran hosted checks, diagnosed provider rate limiting and prepared a change to reuse question labels and highlight categories. The patched local build and 40 tests passed with controlled AI responses. Recheck the deployed version and provider quota after release.
 
 Day 5 assistance included offline scoring, microphone input, opt-in Web Push, deployment scripts, documentation and local tests generated with ChatGPT/Codex. Browser tests simulated recognition and push enrollment. Server tests prepared an encrypted notification locally without contacting a push provider. Record the actual hosted and device tests below after running them.
 

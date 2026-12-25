@@ -80,7 +80,9 @@ export function Ask({ offline, ai, match }) {
         <h2>
           <Sparkles /> Ask the match
         </h2>
-        {ai && <small>{ai.mode === 'llm' ? ai.provider : 'Local stats'}</small>}
+        {ai && (
+          <small>{ai.mode === 'llm' && ai.last === 'connected' ? ai.provider : 'Match data'}</small>
+        )}
       </div>
       <form
         onSubmit={(e) => {
@@ -177,7 +179,13 @@ function Highlights({ innings, index }) {
         <Crest index={index} />
         <div>
           <b>{innings.team}</b>
-          <small>{innings.source === 'llm' ? 'AI highlights' : 'Innings highlights'}</small>
+          <small>
+            {innings.source === 'llm'
+              ? 'AI highlights'
+              : innings.source === 'llm-template'
+                ? 'AI template · match facts'
+                : 'Innings highlights'}
+          </small>
         </div>
         <div>
           <b>{innings.score}</b>

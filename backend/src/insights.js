@@ -1,8 +1,8 @@
 import { rateLimit } from 'express-rate-limit';
 import { Ball, InningsReview, Prediction } from './models/index.js';
-import { askMatch } from './services/ask.js';
+import { createAsker } from './services/ask.js';
 import { createWriter } from './services/commentary.js';
-import { readRound, candidates, selectHighlights, replay } from './services/facts.js';
+import { readRound, candidates, createReviewSelector, replay } from './services/facts.js';
 
 async function history(snapshot) {
   const { roundId, seq, status, id: matchId } = snapshot;
@@ -58,6 +58,8 @@ async function history(snapshot) {
 
 export function mountInsights(app, sim, model) {
   const write = createWriter(model);
+  const selectReview = createReviewSelector(model);
+  const ask = createAsker(model);
   const jobs = new Set();
   function launch(fn) {
     const job = Promise.resolve()
@@ -80,7 +82,7 @@ export function mountInsights(app, sim, model) {
     if (snap.innings !== innings || snap.status === 'complete')
       launch(async () => {
         const round = await readRound(roundId, seq);
-        const review = await selectHighlights(model, candidates(round, innings));
+        const review = await selectReview(round, innings);
         await InningsReview.updateOne(
           { matchId, roundId, innings },
           { $set: review },
@@ -102,7 +104,7 @@ export function mountInsights(app, sim, model) {
     if (!q || q.length > 240)
       return res.status(400).json({ error: 'Enter a question of 1 to 240 characters.' });
     const { roundId, seq } = sim.snapshot();
-    const { answer, source } = await askMatch(model, q, await readRound(roundId, seq));
+    const { answer, source } = await ask(q, await readRound(roundId, seq));
     res
       .set({
         'X-Answer-Source': source,

@@ -53,7 +53,7 @@ export const Chat = model('Chat',chatSchema);
 
 const reviewSchema = new Schema({
   matchId: String, roundId: Number, innings: Number,
-  highlights: [String], source: {type: String, enum: ['local','llm']}
+  highlights: [String], source: {type: String, enum: ['local','llm','llm-template']}
 }, {versionKey:false});
 reviewSchema.index({matchId:1,roundId:1,innings:1},{unique:true});
 export const InningsReview = model('InningsReview',reviewSchema);

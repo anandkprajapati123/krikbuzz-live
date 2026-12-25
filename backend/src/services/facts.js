@@ -34,7 +34,7 @@ export function bestBatters(cards) {
   );
 }
 
-export function candidates(match, innings) {
+function factSlots(match, innings) {
   const c = match.cards[innings - 1];
   const deliveries = match.balls.filter((b) => b.innings === innings);
   const overs = new Map();
@@ -54,7 +54,38 @@ export function candidates(match, innings) {
     countText(c.extras, 'extra') + ' in the innings.',
     (innings === 2 && match.result) || null,
   ];
-  return lines.filter(Boolean);
+  return lines;
+}
+export function candidates(match, innings) {
+  return factSlots(match, innings).filter(Boolean);
+}
+
+// A running demo finishes hundreds of innings a day. Reuse only the model's
+// choice of fact categories when those categories exist in the next innings.
+export function createReviewSelector(model) {
+  const templates = new Map();
+  let retryAfter = 0;
+  return async function select(match, innings) {
+    const slots = factSlots(match, innings);
+    const lines = slots.filter(Boolean);
+    const shape = innings + ':' + slots.map((line) => (line ? '1' : '0')).join('');
+    const indices = templates.get(shape);
+    if (indices) {
+      return { source: 'llm-template', highlights: indices.map((i) => lines[i]) };
+    }
+    if (Date.now() < retryAfter) return { source: 'local', highlights: lines.slice(0, 3) };
+    const review = await selectHighlights(model, lines);
+    if (review.source === 'llm') {
+      templates.set(
+        shape,
+        review.highlights.map((line) => lines.indexOf(line))
+      );
+    } else {
+      // Avoid spending the chat budget on repeated invalid background replies.
+      retryAfter = Date.now() + 30 * 60 * 1000;
+    }
+    return review;
+  };
 }
 export async function selectHighlights(model, lines) {
   if (model.enabled) {

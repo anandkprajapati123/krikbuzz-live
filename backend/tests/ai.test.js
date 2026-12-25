@@ -9,9 +9,9 @@ import { createApp } from '../src/app.js';
 import { attachHub } from '../src/websocket/hub.js';
 import { Ball, Prediction, InningsReview } from '../src/models/index.js';
 import { createWriter, localLine } from '../src/services/commentary.js';
-import { askMatch } from '../src/services/ask.js';
+import { askMatch, createAsker } from '../src/services/ask.js';
 import { createModel } from '../src/services/llm.js';
-import { selectHighlights, replay, candidates } from '../src/services/facts.js';
+import { createReviewSelector, selectHighlights, replay, candidates } from '../src/services/facts.js';
 import { initialState, deliver } from '../src/services/scoreEngine.js';
 
 const local = createModel({});
@@ -298,3 +298,76 @@ test(
     assert.equal(legacy.innings[1].highlights.length, 3);
   }
 );
+
+test('repeated questions share a classification and use distinct live snapshots', async () => {
+  let calls = 0;
+  const ask = createAsker({
+    enabled: true,
+    async complete() {
+      calls++;
+      return 'SCORE';
+    },
+  });
+  const q = 'What is the score?';
+  const [a, b] = await Promise.all([ask(q, play('1')), ask(q, play('4'))]);
+  assert.match(a.answer, /1\/0/);
+  assert.match(b.answer, /4\/0/);
+  assert.match((await ask(q, play('6'))).answer, /6\/0/);
+  assert.equal((await ask('Who will win tomorrow?', play('4'))).source, 'refused');
+  assert.equal(calls, 1);
+});
+
+test('a failed question classification can be retried after provider recovery', async () => {
+  let calls = 0;
+  const ask = createAsker({
+    enabled: true,
+    async complete() {
+      if (++calls === 1) throw Error('429');
+      return 'TOP';
+    },
+  });
+  assert.equal((await ask('Top scorer?', play('1'))).source, 'local');
+  assert.equal((await ask('Top scorer?', play('6'))).source, 'llm');
+  assert.equal(calls, 2);
+});
+
+test('a reusable selection never reuses names or scores and respects optional wickets', async () => {
+  let calls = 0;
+  const select = createReviewSelector({
+    enabled: true,
+    async complete() {
+      calls++;
+      return '1,3,2';
+    },
+  });
+  const first = play(...Array(30).fill('0'));
+  assert.equal((await select(first, 1)).source, 'llm');
+  const second = play(...Array(30).fill('4'));
+  const facts = candidates(second, 1);
+  const result = await select(second, 1);
+  assert.deepEqual(result, { source: 'llm-template', highlights: [facts[0], facts[2], facts[1]] });
+  assert.match(result.highlights[0], /120\/0/);
+  assert.equal(calls, 1);
+  assert.equal((await select(play('W', ...Array(29).fill('0')), 1)).source, 'llm');
+  assert.equal(calls, 2);
+  await new InningsReview(result).validate();
+});
+
+test('invalid highlights do not consume another provider call on every innings', async () => {
+  let calls = 0;
+  const select = createReviewSelector({
+    enabled: true,
+    async complete() {
+      calls++;
+      return '1,1,1';
+    },
+  });
+  for (const value of ['1', '2', '3']) {
+    const round = play(...Array(30).fill(value));
+    assert.deepEqual(await select(round, 1), {
+      source: 'local',
+      highlights: candidates(round, 1).slice(0, 3),
+    });
+  }
+  assert.equal(calls, 1);
+});
