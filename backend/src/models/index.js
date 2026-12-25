@@ -9,6 +9,13 @@ const userSchema = new Schema({
   role: {type: String, enum: ['fan', 'admin'], default: 'fan'}
 }, {timestamps: true, versionKey: false});
 
+const browserSessionSchema = new Schema({
+  _id: String,
+  userId: {type: Schema.Types.ObjectId, ref: 'User', required: true},
+  expiresAt: {type: Date, required: true, expires: 0}
+}, {versionKey: false});
+export const BrowserSession = model('BrowserSession', browserSessionSchema);
+
 // One immutable scoring event per delivery. Restart recovery replays the latest round.
 const ballSchema = new Schema({
   matchId: {type: String, required: true},

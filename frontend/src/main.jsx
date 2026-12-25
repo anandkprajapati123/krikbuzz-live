@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { UserRound, X, ArrowRight, RefreshCw, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
+import { useSession } from './useSession.js';
 import { Logo } from './Brand.jsx';
 import { useMatch, api } from './useMatch.js';
 import { Hero, Current, Graph, Info, Feed, Scorecard } from './Match.jsx';
@@ -26,7 +27,7 @@ window.addEventListener('appinstalled', () => {
 
 const tabs = ['Overview', 'Scorecard', 'Ball by ball', 'Fan zone', 'History'];
 
-function Account({ dialog, session, setSession, offline }) {
+function Account({ dialog, session, setSession, offline, checking }) {
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -42,7 +43,7 @@ function Account({ dialog, session, setSession, offline }) {
     setBusy(true);
     setNote('');
     try {
-      const data = await api('auth/' + (signup ? 'signup' : 'login'), { body });
+      const data = await api('auth/browser/' + (signup ? 'signup' : 'login'), { body });
       setSession(data);
       close();
     } catch (error) {
@@ -51,10 +52,23 @@ function Account({ dialog, session, setSession, offline }) {
       setBusy(false);
     }
   }
+  async function signOut() {
+    setBusy(true);
+    setNote('');
+    try {
+      await api('auth/browser/logout', { body: {}, signal: AbortSignal.timeout(12000) });
+      setSession(null);
+      close();
+    } catch {
+      setNote('Could not sign out. Reconnect and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function simulate() {
     setBusy(true);
     try {
-      const ball = await api('matches/demo/simulate', { body: {}, token: session.token });
+      const ball = await api('matches/demo/simulate', { body: {}, userId: session.user.id });
       setNote('Added delivery #' + ball.seq);
     } catch (error) {
       setNote(error.message);
@@ -66,11 +80,11 @@ function Account({ dialog, session, setSession, offline }) {
     <>
       <button
         className="account"
-        disabled={offline && !session}
+        disabled={checking || (offline && !session)}
         onClick={() => dialog.current.showModal()}
       >
         <UserRound size={16} />
-        <span>{session ? session.user.name : 'Sign in'}</span>
+        <span>{checking ? 'Checking…' : session ? session.user.name : 'Sign in'}</span>
       </button>
       <dialog ref={dialog} onCancel={close} aria-labelledby="account-heading">
         <button className="icon close" aria-label="Close" onClick={close}>
@@ -89,14 +103,8 @@ function Account({ dialog, session, setSession, offline }) {
                 Simulate one ball
               </button>
             )}
-            <button
-              className="secondary"
-              onClick={() => {
-                setSession(null);
-                close();
-              }}
-            >
-              Sign out
+            <button className="secondary" disabled={busy || offline} onClick={signOut}>
+              {offline ? 'Reconnect to sign out' : 'Sign out'}
             </button>
           </>
         ) : (
@@ -189,9 +197,9 @@ function Sound({ match }) {
 
 function App() {
   const dialog = useRef(null);
-  const [session, setSession] = useState(null);
+  const { session, setSession, checking } = useSession();
   const fan = useCommunity(session);
-  const signIn = () => dialog.current.showModal();
+  const signIn = () => !checking && dialog.current.showModal();
   const [version, refresh] = useState(0);
   const { match, connection, retry } = useMatch((event) => {
     fan.onEvent(event);
@@ -225,9 +233,9 @@ function App() {
             ))}
           </nav>
           <div className="actions">
-            <WicketAlerts token={session?.token} signIn={signIn} offline={offline} />
+            <WicketAlerts userId={session?.user.id} signIn={signIn} offline={offline} />
             <Sound match={match} />
-            <Account offline={offline} dialog={dialog} session={session} setSession={setSession} />
+            <Account checking={checking} offline={offline} dialog={dialog} session={session} setSession={setSession} />
           </div>
         </div>
       </header>

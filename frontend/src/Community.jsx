@@ -22,7 +22,7 @@ export function useCommunity(session) {
   const [personal, refreshMine] = useState(0);
   const [problem, setProblem] = useState('');
   const boardVersion = useRef(0);
-  const token = session?.token;
+  const userId = session?.user.id;
   const reload = () => refresh((n) => n + 1);
   function onEvent(e) {
     if (e.type === 'connected') reload();
@@ -54,11 +54,11 @@ export function useCommunity(session) {
   }, [revision]);
   useEffect(() => {
     let stale = false;
-    if (!token) {
+    if (!userId) {
       setMine([]);
       return;
     }
-    api(base + 'predictions', { token })
+    api(base + 'predictions', { userId })
       .then((data) => {
         if (!stale) setMine(data.predictions);
       })
@@ -68,10 +68,10 @@ export function useCommunity(session) {
     return () => {
       stale = true;
     };
-  }, [token, revision, personal]);
+  }, [userId, revision, personal]);
   async function predict(target, bucket) {
     try {
-      const data = await api(base + 'predictions', { token, body: { ...target, bucket } });
+      const data = await api(base + 'predictions', { userId, body: { ...target, bucket } });
       setMine((rows) => [
         data.prediction,
         ...rows.filter((row) => slotKey(row) !== slotKey(target)),
@@ -81,7 +81,7 @@ export function useCommunity(session) {
     }
   }
   async function send(text) {
-    const { message } = await api(base + 'chat', { token, body: { text } });
+    const { message } = await api(base + 'chat', { userId, body: { text } });
     setMessages((before) => merge(before, [message]));
   }
   return {

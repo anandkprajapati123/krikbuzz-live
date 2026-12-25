@@ -130,7 +130,7 @@ const decode = (value) =>
     (s) => s.charCodeAt(0)
   );
 
-export function WicketAlerts({ token, offline, signIn }) {
+export function WicketAlerts({ userId, offline, signIn }) {
   const dialog = useRef(null);
   const [key, setKey] = useState('');
   const [enabled, update] = useState(false);
@@ -151,13 +151,13 @@ export function WicketAlerts({ token, offline, signIn }) {
       const { publicKey } = await api(alertPath);
       if (stale) return;
       setKey(publicKey || '');
-      if (!publicKey || !token) return;
+      if (!publicKey || !userId) return;
       wait(true);
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
       if (subscription && !stale) {
         const { active } = await api(alertPath, {
-          token,
+          userId,
           body: { action: 'status', subscription },
         });
         if (!stale) update(active);
@@ -173,10 +173,10 @@ export function WicketAlerts({ token, offline, signIn }) {
     return () => {
       stale = true;
     };
-  }, [available, token, offline]);
+  }, [available, userId, offline]);
 
   async function toggle() {
-    if (!token) {
+    if (!userId) {
       dialog.current.close();
       signIn();
       return;
@@ -193,7 +193,7 @@ export function WicketAlerts({ token, offline, signIn }) {
       let subscription = await pushManager.getSubscription();
       if (enabled) {
         if (subscription) {
-          await api(alertPath, { token, body: { action: 'disable', subscription } });
+          await api(alertPath, { userId, body: { action: 'disable', subscription } });
           await subscription.unsubscribe();
         }
         update(false);
@@ -206,7 +206,7 @@ export function WicketAlerts({ token, offline, signIn }) {
           });
           subscription = added;
         }
-        await api(alertPath, { token, body: { action: 'enable', subscription } });
+        await api(alertPath, { userId, body: { action: 'enable', subscription } });
         update(true);
         report('Wicket alerts turned on for this browser.');
       }
@@ -250,7 +250,7 @@ export function WicketAlerts({ token, offline, signIn }) {
             ? 'Reconnect to change alerts'
             : busy
               ? 'Checking…'
-              : !token
+              : !userId
                 ? 'Sign in to manage alerts'
                 : enabled
                   ? 'Turn off alerts'

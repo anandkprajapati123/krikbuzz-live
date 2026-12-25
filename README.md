@@ -68,7 +68,7 @@ npm start
 
 Setup creates a private .env with a random JWT secret. Running setup again preserves the existing file. If you created .env manually, make sure JWT_SECRET is populated. The first test or start downloads a MongoDB binary once. Internet access and room for the database are required. Allow a few minutes on a slow connection.
 
-Open [the match centre](http://127.0.0.1:5000). The score or sequence should change every 2.5 seconds. Register a disposable test account, log out, then log in. The page holds the token in memory and signs out on refresh. There are no shared test credentials.
+Open [the match centre](http://127.0.0.1:5000). The score or sequence should change every 2.5 seconds. Register a disposable test account, log out, then log in. After signing in, reload and check that your account and predictions remain available. Browser sessions last up to 24 hours from login. Sign out while online, then reload to check that the account stays signed out. If you used the earlier version, sign in once after the upgrade. There are no shared test credentials.
 
 In a **second terminal** at the same root, run the following with the server running.
 
@@ -121,7 +121,7 @@ npm start
 - The model classifies a question into a constrained topic. The server uses stored deliveries up to a captured sequence for every number. The answer shows the round and sequence so it stays interpretable when another ball arrives. Local stats and AI-assisted answers are labeled separately.
 - Watch **Ball by ball**. A local line is available immediately. AI badges mark validated model-assisted wording. Identical outcomes reuse verified phrasing with the actual batter and bowler. A malformed response cannot add a shot direction, pace or invented name. Older Day 3 balls retain their original labels.
 - Open **History** after the first innings. Three highlights are selected from verified facts. At the end of the round, the result strip appears below the scoreboard. History lists the team result and the prediction winner separately. All participants tied for the highest sum of scored points in that round share the win, including a tie at zero. Void picks are excluded. With no scored picks, the UI says so. The Fan zone leaderboard still spans all rounds.
-- For a demo, sign into two different accounts in separate tabs. Pick the same bucket for the same over and avoid other picks in that round. If those are the only scored picks, both names should appear as joint winners. Refresh after the next round starts to confirm persistence.
+- For a demo, use a normal window and an incognito window for two different accounts. Tabs within one profile share a session. Pick the same bucket for the same over and avoid other picks in that round. If those are the only scored picks, both names should appear as joint winners. Refresh after the next round starts to confirm persistence.
 
 ## Local database and Atlas
 
@@ -149,6 +149,9 @@ npm start
 | GET | /api/health | Returns {"status":"ok"} |
 | POST | /api/auth/signup | JSON email, password and name. Returns a fan user and token, HTTP 201 |
 | POST | /api/auth/login | JSON email and password. Returns user and token |
+| POST | /api/auth/browser/signup or /api/auth/browser/login | Same credentials as above. Sets the browser session cookie and returns user and remainingMs |
+| GET | /api/auth/browser/session | Restore current profile or return a null user |
+| POST | /api/auth/browser/logout | Delete the current browser session and expire its cookie |
 | GET | /api/matches | Returns matches array with the current demo snapshot and sequence |
 | GET | /api/matches/demo/balls?since=12 | Returns balls with seq greater than 12 in ascending order |
 | POST | /api/matches/demo/predictions | Bearer token and JSON innings, over, bucket. Optional roundId guards against stale UI. Returns 201. Duplicate or locked picks return 409 |
@@ -198,6 +201,8 @@ Run this as a single always-on web service supporting WebSocket upgrades. Use a 
 Keep genuine commits and note your own changes in the AI usage log. Do not mark the competition declaration until it accurately reflects your work.
 
 ## AI usage log
+
+Codex helped fix sign-out on reload and added tests for refresh, expiry, session rotation and logout. Browser checks used a temporary local database. Verify the deployed version after updating Render.
 
 Codex prepared the optional 429 fallback, the one-request probe and automated tests with simulated provider replies. Verify model access and the hosted deployment independently.
 

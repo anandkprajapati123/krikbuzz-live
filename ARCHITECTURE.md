@@ -7,7 +7,8 @@ flowchart TD
     Hub -->|Missed and live balls| Page
     Hub -->|Ordered cursor| Store
     Tick -->|Confirmed insert| Hub
-    API --> Auth[JWT and role check]
+    API --> Auth[Session or JWT and role check]
+    Auth --> Sessions[(Browser sessions)]
     Auth --> Users[(Users)]
     Auth -->|Admin action| Tick[Simulator]
     Timer[2.5 second timer] --> Tick
@@ -23,6 +24,8 @@ flowchart TD
 ## Data and guarantees
 
 - Users store normalized unique email, name, password hash, role and timestamps. A token identifies the account. The server retrieves the current role from MongoDB for privileged requests.
+- The API retains its Bearer JWT contract. The same-origin browser flow at /api/auth/browser uses a random 32-byte session ID in an HttpOnly, SameSite=Strict cookie. In production the cookie requires HTTPS and uses the __Host- prefix. Only its digest, user ID and expiry are stored in MongoDB. Browser sessions expire after 24 hours even if MongoDB has yet to delete the expired row. Signing out deletes that session. Each protected browser request checks the session and reads the current role, at the cost of an extra database lookup.
+- Browser session routes require X-Krikbuzz-Client set to web. Requests with a cross-origin Sec-Fetch-Site value are rejected. Do not enable credentialed cross-origin requests for these routes. Authenticated browser requests also send X-Krikbuzz-User to detect an account switch between tabs. The cookie authenticates the request. The user ID alone grants no access. The React app restores the profile after reload or reconnect. While offline it shows the public scorecard. Sign-out requires a connection to revoke the session on the server.
 - Each delivery stores matchId, seq, roundId, innings, over, ball, batter, bowler, outcome, total runs off the delivery, extras, legality, wicket flag and timestamp. In this simulation batter runs equal runs minus extras.
 - A unique index on (matchId, seq) prevents duplicate sequence numbers. The (matchId, roundId, seq) index keeps startup reads scoped to a single round. The REST history streams every matching event in order with response backpressure.
 - The simulator is the single writer. An in-flight write is shared if the timer and admin button overlap. The next score is computed on a copy and published in memory after the insert succeeds. On restart it replays the latest round from MongoDB. A fresh round increments roundId and continues the previous seq.

@@ -6,7 +6,7 @@ import {randomBytes} from 'node:crypto';
 import {connectDatabase} from '../src/database.js';
 import {createApp} from '../src/app.js';
 import {createSimulator} from '../src/services/simulator.js';
-import {User, Ball} from '../src/models/index.js';
+import {User, Ball, BrowserSession} from '../src/models/index.js';
 
 let close, server, simulator, base;
 before(async () => {
@@ -81,4 +81,71 @@ test('restarting simulator after a full match restores the exact score and seque
   const next = await resumed.tick();
   assert.equal(next.seq, simulator.snapshot().seq + 1);
   assert.equal(await Ball.countDocuments(), next.seq);
+});
+
+const web = '/auth/browser/';
+const form = () => ({
+  email: randomBytes(10).toString('hex') + '@example.test',
+  password: randomBytes(16).toString('hex'),
+  name: 'Reload test',
+});
+async function browser(path, {body, cookie, userId, headers} = {}) {
+  const r = await fetch(base + '/api' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Krikbuzz-Client': 'web',
+      ...(cookie && {Cookie: cookie}),
+      ...(userId && {'X-Krikbuzz-User': userId}),
+      ...headers
+    },
+    body: JSON.stringify(body)
+  });
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const set = r.headers.get('set-cookie') || '';
+  return {status: r.status, data: await r.json(), cookie: set.split(';')[0], set};
+}
+test('browser login survives reload, rotates on login and is revoked on logout', async () => {
+  const body = form();
+  const signup = await browser(web + 'signup', {body});
+  assert.equal(signup.status, 201);
+  assert.equal(signup.data.token, undefined);
+  assert.match(signup.set, /HttpOnly/);
+  assert.match(signup.set, /SameSite=Strict/);
+  assert.match(signup.set, /Max-Age=86400/);
+  const restored = await browser(web + 'session', signup);
+  assert.deepEqual(restored.data.user, signup.data.user);
+  assert.ok(restored.data.remainingMs > 0 && restored.data.remainingMs <= signup.data.remainingMs);
+  const login = await browser(web + 'login', {body, cookie: signup.cookie});
+  assert.equal(login.status, 200);
+  assert.notEqual(login.cookie, signup.cookie);
+  assert.equal((await browser(web + 'session', signup)).data.user, null);
+  assert.deepEqual((await browser(web + 'session', login)).data.user, signup.data.user);
+  const out = await browser(web + 'logout', {cookie: login.cookie, body: {}});
+  assert.equal(out.status, 200);
+  assert.match(out.set, /Expires=Thu, 01 Jan 1970/);
+  assert.equal((await browser(web + 'session', login)).data.user, null);
+});
+test('session requires same-origin browser headers and the current account', async () => {
+  const {cookie, data} = await browser(web + 'signup', {body: form()});
+  const userId = data.user.id;
+  const path = '/matches/demo/predictions';
+  assert.equal((await browser(path, {cookie})).status, 401);
+  assert.equal((await browser(path, {cookie,userId})).status, 200);
+  assert.equal((await browser(path, {cookie,userId:'wrong'})).status, 401);
+  assert.equal((await browser(path, {cookie,userId,headers:{Authorization:'Bearer invalid'}})).status,401);
+  assert.equal((await browser(web + 'logout',{cookie,body:{},headers:{'X-Krikbuzz-Client':''}})).status,403);
+  assert.equal((await browser(web + 'logout',{cookie,body:{},headers:{'Sec-Fetch-Site':'cross-site'}})).status,403);
+  assert.equal((await browser('/matches/demo/simulate',{cookie,userId,body:{}})).status,403);
+  await User.updateOne({_id:userId},{role:'admin'});
+  assert.equal((await browser(web + 'session',{cookie})).data.user.role,'admin');
+  await User.deleteOne({_id:userId});
+  assert.equal((await browser(web + 'session',{cookie})).data.user,null);
+});
+test('an expired session is denied even before database cleanup', async () => {
+  const {cookie, data} = await browser(web + 'signup', {body: form()});
+  const userId = data.user.id;
+  await BrowserSession.updateOne({userId},{expiresAt:new Date(0)});
+  assert.equal((await browser(web + 'session',{cookie})).data.user,null);
+  assert.equal((await browser('/matches/demo/predictions',{cookie,userId})).status,401);
 });

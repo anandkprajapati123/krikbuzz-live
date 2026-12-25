@@ -2,16 +2,19 @@ import { saveScore, savedScore } from './offline.js';
 import { useEffect, useRef, useState } from 'react';
 import { initialState, deliver, scoreboard } from '../../backend/src/services/scoreEngine.js';
 
-export async function api(route, { body, token, signal } = {}) {
+export async function api(route, { body, userId, signal } = {}) {
   const response = await fetch('/api/' + route, {
     method: body ? 'POST' : 'GET',
     signal,
     headers: {
       'Content-Type': 'application/json',
-      ...(token && { Authorization: 'Bearer ' + token }),
+      'X-Krikbuzz-Client': 'web',
+      ...(userId && { 'X-Krikbuzz-User': userId }),
     },
     body: JSON.stringify(body),
   });
+  if (response.status === 401 && userId)
+    window.dispatchEvent(new Event('krikbuzz-session-changed'));
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Please try again.');
   return data;
